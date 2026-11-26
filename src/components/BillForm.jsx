@@ -161,18 +161,18 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0">
                 <Label htmlFor="bill-due" className="text-[12px] text-muted-foreground">Due date</Label>
                 <Input
                   id="bill-due"
                   type="date"
                   value={form.due_date}
                   onChange={set("due_date")}
-                  className="mt-1.5 h-11 rounded-xl"
+                  className="mt-1.5 h-11 w-full min-w-0 rounded-xl"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <Label className="text-[12px] text-muted-foreground">Repeats</Label>
                 <Select value={form.recurrence} onValueChange={(v) => setForm((f) => ({ ...f, recurrence: v }))}>
                   <SelectTrigger className="mt-1.5 h-11 rounded-xl">
@@ -195,8 +195,8 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
               </p>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0">
                 <Label className="text-[12px] text-muted-foreground">Category</Label>
                 <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
                   <SelectTrigger className="mt-1.5 h-11 rounded-xl">
@@ -211,7 +211,7 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
+              <div className="min-w-0">
                 <Label className="text-[12px] text-muted-foreground">Remind me</Label>
                 <Select
                   value={form.reminder_days}

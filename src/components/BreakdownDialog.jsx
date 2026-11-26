@@ -159,8 +159,8 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="min-w-0">
               <Label htmlFor="breakdown-from" className="text-[11px] text-muted-foreground">
                 From
               </Label>
@@ -169,10 +169,10 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
                 type="date"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
-                className="mt-1 h-9 rounded-lg text-[12.5px]"
+                className="mt-1 h-9 w-full min-w-0 rounded-lg text-[12.5px]"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <Label htmlFor="breakdown-to" className="text-[11px] text-muted-foreground">
                 To
               </Label>
@@ -181,7 +181,7 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
                 type="date"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
-                className="mt-1 h-9 rounded-lg text-[12.5px]"
+                className="mt-1 h-9 w-full min-w-0 rounded-lg text-[12.5px]"
               />
             </div>
           </div>

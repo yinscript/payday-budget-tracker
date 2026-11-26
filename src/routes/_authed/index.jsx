@@ -181,7 +181,7 @@ function BillsPage() {
 
         <div className="mt-2.5 flex items-center gap-1.5">
           <Select value={activeCat} onValueChange={setActiveCat}>
-            <SelectTrigger className="h-9 flex-1 rounded-lg bg-card text-[12px]">
+            <SelectTrigger className="h-9 min-w-0 flex-1 rounded-lg bg-card text-[12px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -195,7 +195,7 @@ function BillsPage() {
           </Select>
 
           <Select value={when} onValueChange={setWhen}>
-            <SelectTrigger className="h-9 w-[122px] shrink-0 rounded-lg bg-card text-[12px]">
+            <SelectTrigger className="h-9 w-[104px] shrink-0 rounded-lg bg-card text-[12px] sm:w-[122px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

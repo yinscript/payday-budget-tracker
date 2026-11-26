@@ -71,19 +71,19 @@ export function PaymentPanel({ bill, currency, onRecorded }) {
           </button>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             type="date"
             value={date}
             onChange={(event) => setDate(event.target.value)}
-            className="h-9 w-[142px] rounded-lg text-[12px]"
+            className="h-9 w-full min-w-0 rounded-lg text-[12px] sm:w-[142px]"
           />
           <Input
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder="Note (optional)"
             maxLength={120}
-            className="h-9 flex-1 rounded-lg text-[12px]"
+            className="h-9 w-full min-w-0 rounded-lg text-[12px] sm:flex-1"
           />
         </div>
 

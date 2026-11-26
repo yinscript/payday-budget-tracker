@@ -56,7 +56,7 @@ export function CalcAmountInput({ id, value, onChange, currency = "PHP", autoFoc
       </div>
 
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <p className={`text-[11.5px] tnum ${hasOperator ? "font-medium text-primary" : "text-muted-foreground"}`}>
+        <p className={`min-w-0 truncate text-[11.5px] tnum ${hasOperator ? "font-medium text-primary" : "text-muted-foreground"}`}>
           {hasOperator ? `= ${formatMoney(result ?? 0, currency)}` : "Add or subtract right here"}
         </p>
         <div className="flex shrink-0 gap-1">
