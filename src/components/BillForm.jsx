@@ -20,12 +20,18 @@ const REMINDER_OPTIONS = [
   { value: "7", label: "1 week before" },
 ];
 
+// New bills default to the last day of the current month.
+function endOfMonthISO() {
+  const now = new Date();
+  return toISO(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+}
+
 function emptyForm() {
   return {
     title: "",
     amount: 0,
     category: "",
-    due_date: toISO(new Date()),
+    due_date: endOfMonthISO(),
     reminder_days: "3",
     recurrence: "once",
     notes: "",
@@ -50,7 +56,7 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
         title: initial.title || "",
         amount: Number(initial.amount) || 0,
         category: initial.category || categories[0]?.name || "",
-        due_date: initial.due_date || toISO(new Date()),
+        due_date: initial.due_date || endOfMonthISO(),
         reminder_days: String(initial.reminder_days ?? 3),
         recurrence: initial.recurrence || "once",
         notes: initial.notes || "",

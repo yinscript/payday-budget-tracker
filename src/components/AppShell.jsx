@@ -12,7 +12,7 @@ export function AppShell({ children }) {
   const isActive = (to) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
 
   return (
-    <div className="relative min-h-dvh bg-background">
+    <div className="relative min-h-dvh overflow-x-hidden bg-background">
       <main className="relative mx-auto w-full max-w-[560px] px-5 pb-36 pt-7 md:max-w-[640px] md:pt-10">{children}</main>
 
       <nav className="fixed bottom-0 left-1/2 z-40 w-full max-w-[560px] -translate-x-1/2 border-t border-border/70 bg-background/90 backdrop-blur-xl md:max-w-[640px]">

@@ -8,8 +8,10 @@ export function BillGroups({ groups, categories, currency, onTogglePaid, selecta
       {groups.map((group) => (
         <section key={group.key} className="overflow-hidden rounded-[14px] border border-border/70 bg-card">
           <div className="flex items-baseline justify-between gap-2 bg-secondary/40 px-3.5 py-1.5">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{group.label}</h3>
-            <span className="text-[11px] text-muted-foreground tnum">
+            <h3 className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {group.label}
+            </h3>
+            <span className="shrink-0 text-[11px] text-muted-foreground tnum">
               {group.items.length} · {formatMoney(group.total, currency)}
             </span>
           </div>

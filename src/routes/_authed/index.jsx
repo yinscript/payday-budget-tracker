@@ -12,6 +12,7 @@ import { incomeForPeriod } from "@/lib/paydayIncome";
 import { formatMoney } from "@/lib/format";
 import { paidOf, paymentState, remainingOf, withRemaining } from "@/lib/payments";
 import { groupBills, matchesWhen, GROUP_MODES, WHEN_FILTERS } from "@/lib/billGroups";
+import { isSaveCategory } from "@/lib/categories";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaydayCard } from "@/components/PaydayCard";
 import { BillGroups } from "@/components/BillGroups";
@@ -31,7 +32,7 @@ function BillsPage() {
   const [scope, setScope] = useState("period");
   const [activeCat, setActiveCat] = useState("all");
   const [when, setWhen] = useState("any");
-  const [groupBy, setGroupBy] = useState("date");
+  const [groupBy, setGroupBy] = useState("category");
   const [formOpen, setFormOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState([]);
@@ -68,6 +69,11 @@ function BillsPage() {
   const selectedBills = useMemo(() => bills.filter((b) => selected.includes(b.id)), [bills, selected]);
   const selectedTotal = sumLeft(selectedBills);
 
+  // Bills that only set money aside read as "saved", not "paid".
+  const paidIsSave = paidBills.length > 0 && paidBills.every((b) => isSaveCategory(categories, b.category));
+  const selectedIsSave =
+    selectedBills.length > 0 && selectedBills.every((b) => isSaveCategory(categories, b.category));
+
   const togglePaid = async (bill) => {
     await runSetStatus({ data: { id: bill.id, paid: bill.status !== "paid" } });
     await reload();
@@ -93,7 +99,7 @@ function BillsPage() {
     setMarking(true);
     try {
       const result = await runMarkPaid({ data: { ids } });
-      toast.success(`${result?.paid ?? ids.length} marked paid`);
+      toast.success(`${result?.paid ?? ids.length} marked ${selectedIsSave ? "saved" : "paid"}`);
       exitSelect();
       await reload();
     } catch {
@@ -278,7 +284,9 @@ function BillsPage() {
                   onClick={() => setShowPaid((value) => !value)}
                   className="flex w-full items-center justify-between px-3.5 py-2 text-left"
                 >
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Paid</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    {paidIsSave ? "Saved" : "Paid"}
+                  </span>
                   <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground tnum">
                     {paidBills.length} · {formatMoney(paidTotal, prefs.currency)}
                     <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showPaid ? "rotate-180" : ""}`} />
@@ -309,6 +317,7 @@ function BillsPage() {
           total={selectedTotal}
           currency={prefs.currency}
           busy={marking}
+          markLabel={selectedIsSave ? "Mark saved" : "Mark paid"}
           onMarkPaid={markSelectedPaid}
           onImage={() => setShareOpen(true)}
           onCancel={exitSelect}

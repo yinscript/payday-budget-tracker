@@ -15,6 +15,7 @@ export function BillRow({ bill, category, currency, onTogglePaid, selectable = f
   const days = daysUntil(bill.due_date);
   const overdue = !paid && days !== null && days < 0;
   const recurring = isRecurring(bill);
+  const isSave = category?.kind === "save";
   const palette = paletteOf(category?.color);
 
   const body = (
@@ -29,7 +30,7 @@ export function BillRow({ bill, category, currency, onTogglePaid, selectable = f
           <span className="opacity-40">·</span>
           <span className={`truncate ${overdue ? "text-destructive" : ""}`}>
             {paid
-              ? `Paid ${formatDate(bill.paid_date) !== "No date" ? formatDate(bill.paid_date) : ""}`.trim()
+              ? `${isSave ? "Saved" : "Paid"} ${formatDate(bill.paid_date) !== "No date" ? formatDate(bill.paid_date) : ""}`.trim()
               : dueLabel(bill.due_date)}
           </span>
           {recurring ? <Repeat className="h-3 w-3 shrink-0 opacity-70" strokeWidth={2.2} /> : null}
@@ -85,7 +86,7 @@ export function BillRow({ bill, category, currency, onTogglePaid, selectable = f
         <button
           type="button"
           onClick={() => onTogglePaid?.(bill)}
-          aria-label={paid ? `Mark ${bill.title} as unpaid` : `Mark ${bill.title} as paid`}
+          aria-label={paid ? `Mark ${bill.title} as unpaid` : `Mark ${bill.title} as ${isSave ? "saved" : "paid"}`}
           className={`pointer-events-auto grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border transition-all ${
             paid
               ? "border-primary bg-primary text-primary-foreground"

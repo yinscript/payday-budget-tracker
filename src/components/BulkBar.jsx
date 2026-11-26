@@ -2,7 +2,7 @@ import { CheckCheck, Download, Loader2, X } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 
 /** Floating bar for the selected bills: mark them paid or export them. */
-export function BulkBar({ count, total, currency, busy, onMarkPaid, onImage, onCancel, onSelectAll }) {
+export function BulkBar({ count, total, currency, busy, markLabel = "Mark paid", onMarkPaid, onImage, onCancel, onSelectAll }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[76px] z-30">
       <div className="mx-auto w-full max-w-[560px] px-5 md:max-w-[640px]">
@@ -24,7 +24,7 @@ export function BulkBar({ count, total, currency, busy, onMarkPaid, onImage, onC
             className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[11.5px] font-medium text-primary-foreground disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCheck className="h-3.5 w-3.5" strokeWidth={2.4} />}
-            Mark paid
+            {markLabel}
           </button>
           <button
             type="button"

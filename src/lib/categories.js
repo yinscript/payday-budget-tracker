@@ -23,6 +23,10 @@ export const CATEGORY_KINDS = [
   { value: "save", label: "To keep" },
 ];
 
+export function isSaveCategory(categories, name) {
+  return categories?.find((cat) => cat.name === name)?.kind === "save";
+}
+
 export function nextColor(index) {
   return PALETTE[index % PALETTE.length].key;
 }

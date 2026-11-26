@@ -18,7 +18,7 @@ const DETAILS = [
 export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTitle, userName }) {
   const captureRef = useRef(null);
   const previewRef = useRef(null);
-  const [captureWidth, setCaptureWidth] = useState(720);
+  const [captureWidth, setCaptureWidth] = useState(0);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [canShare, setCanShare] = useState(false);
@@ -275,7 +275,7 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
 
       {/* Rendered outside the dialog (and its centring transform) at the
           document origin, so html2canvas captures the whole card. */}
-      {open && typeof document !== "undefined"
+      {open && captureWidth > 0 && typeof document !== "undefined"
         ? createPortal(
             <div
               aria-hidden="true"

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { LogOut, Plus, X } from "lucide-react";
+import { LogOut, Pencil, Plus, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useBillsData } from "@/hooks/useBillsData";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SalaryCard } from "@/components/SalaryCard";
 import { PaydayIncomeCard } from "@/components/PaydayIncomeCard";
 import { HouseholdCard } from "@/components/HouseholdCard";
+import { CategoryEditor } from "@/components/CategoryEditor";
 
 export const Route = createFileRoute("/_authed/settings")({ component: SettingsPage });
 
@@ -21,6 +22,7 @@ function SettingsPage() {
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [newName, setNewName] = useState("");
   const [newKind, setNewKind] = useState("pay");
+  const [editingCategory, setEditingCategory] = useState(null);
 
   const savePrefs = async (patch) => {
     setSavingPrefs(true);
@@ -136,6 +138,14 @@ function SettingsPage() {
               </span>
               <button
                 type="button"
+                onClick={() => setEditingCategory(cat)}
+                aria-label={`Edit ${cat.name}`}
+                className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={() => removeCategory(cat.id)}
                 aria-label={`Remove ${cat.name}`}
                 className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
@@ -173,6 +183,13 @@ function SettingsPage() {
             <Plus className="h-4 w-4" strokeWidth={2.4} />
           </button>
         </form>
+
+        <CategoryEditor
+          open={Boolean(editingCategory)}
+          onOpenChange={(value) => setEditingCategory(value ? editingCategory : null)}
+          category={editingCategory}
+          onSaved={reload}
+        />
       </section>
 
       <section>

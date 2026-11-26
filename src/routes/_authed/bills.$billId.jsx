@@ -130,8 +130,18 @@ function BillDetailPage() {
   const partial = state === "partial";
   const paidAmount = paidOf(bill);
   const left = remainingOf(bill);
-  const chip = STATUS_CHIPS[state];
+  const isSave = categories.find((c) => c.name === bill.category)?.kind === "save";
+  const chip = state === "paid" && isSave ? { ...STATUS_CHIPS.paid, label: "Saved" } : STATUS_CHIPS[state];
   const palette = paletteOf(categories.find((c) => c.name === bill.category)?.color);
+  const actionLabel = paid
+    ? "Mark as unpaid"
+    : isSave
+      ? partial
+        ? "Mark the rest as saved"
+        : "Mark as saved"
+      : partial
+        ? "Mark remaining as paid"
+        : "Mark as paid";
 
   return (
     <div className="space-y-5">
@@ -177,7 +187,9 @@ function BillDetailPage() {
         <div className="mt-4 flex items-center gap-2">
           <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${chip.className}`}>{chip.label}</span>
           <span className="text-[12px] text-muted-foreground">
-            {paid ? `Settled ${formatDate(bill.paid_date, { year: "numeric" })}` : dueLabel(bill.due_date)}
+            {paid
+              ? `${isSave ? "Saved" : "Settled"} ${formatDate(bill.paid_date, { year: "numeric" })}`
+              : dueLabel(bill.due_date)}
           </span>
         </div>
 
@@ -244,7 +256,7 @@ function BillDetailPage() {
         ) : (
           <Check className="h-4 w-4" strokeWidth={2.6} />
         )}
-        {paid ? "Mark as unpaid" : partial ? "Mark remaining as paid" : "Mark as paid"}
+        {actionLabel}
       </button>
 
       <BillForm
