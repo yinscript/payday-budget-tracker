@@ -10,6 +10,7 @@ import { getPeriod } from "@/lib/payCycle";
 import { getAllowance } from "@/lib/allowance";
 import { incomeForPeriod, incomeRecordFor, savePaydayIncome } from "@/lib/paydayIncome";
 import { formatMoney } from "@/lib/format";
+import { paidOf, paymentState, remainingOf, withRemaining } from "@/lib/payments";
 import { groupBills, matchesWhen, GROUP_MODES, WHEN_FILTERS } from "@/lib/billGroups";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaydayCard } from "@/components/PaydayCard";
@@ -47,6 +48,7 @@ function BillsPage() {
   const allowance = useMemo(() => getAllowance(prefs, bills, income), [prefs, bills, income]);
 
   const sum = (list) => list.reduce((total, b) => total + (Number(b.amount) || 0), 0);
+  const sumLeft = (list) => list.reduce((total, b) => total + remainingOf(b), 0);
 
   const periodBills = useMemo(
     () => bills.filter((b) => b.due_date && b.due_date >= period.startISO && b.due_date <= period.endISO),
@@ -59,12 +61,13 @@ function BillsPage() {
   const paidBills = inCategory.filter((b) => b.status === "paid");
 
   const groups = groupBills(unpaid, groupBy, categories);
-  const unpaidTotal = sum(unpaid);
+  const unpaidTotal = sumLeft(unpaid);
+  const partPaidCount = unpaid.filter((b) => paymentState(b) === "partial").length;
   const paidTotal = sum(paidBills);
-  const paidThisPeriod = sum(periodBills.filter((b) => b.status === "paid"));
+  const paidThisPeriod = periodBills.reduce((total, b) => total + paidOf(b), 0);
 
   const selectedBills = useMemo(() => bills.filter((b) => selected.includes(b.id)), [bills, selected]);
-  const selectedTotal = sum(selectedBills);
+  const selectedTotal = sumLeft(selectedBills);
 
   const togglePaid = async (bill) => {
     await runSetStatus({ data: { id: bill.id, paid: bill.status !== "paid" } });
@@ -217,7 +220,8 @@ function BillsPage() {
 
         <div className="mt-2.5 flex items-center justify-between gap-2">
           <p className="text-[11.5px] text-muted-foreground tnum">
-            {unpaid.length} unpaid · <span className="font-medium text-foreground">{formatMoney(unpaidTotal, prefs.currency)}</span>
+            {unpaid.length} unpaid{partPaidCount ? ` (${partPaidCount} part paid)` : ""} ·{" "}
+            <span className="font-medium text-foreground">{formatMoney(unpaidTotal, prefs.currency)}</span>
           </p>
           <div className="flex rounded-full border border-border/80 bg-card p-0.5">
             {GROUP_MODES.map((mode) => (
@@ -342,7 +346,7 @@ function BillsPage() {
       <BreakdownDialog
         open={shareOpen}
         onOpenChange={setShareOpen}
-        items={selectedBills}
+        items={withRemaining(selectedBills)}
         currency={prefs.currency}
         defaultTitle={scope === "period" ? period.label : "Selected bills"}
         userName={user?.full_name || ""}

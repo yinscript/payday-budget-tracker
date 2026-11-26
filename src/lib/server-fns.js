@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { toISO } from "@/lib/format";
+import { remainingOf } from "@/lib/payments";
 import { isRecurring, nextDueDate } from "@/lib/recurrence";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -132,6 +133,31 @@ async function queueNextOccurrence(base, bill, user) {
   });
 }
 
+// Partial payments: every payment is kept on the bill, and the status follows
+// from how much of the amount those payments cover.
+const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
+
+function paymentsOf(bill) {
+  return Array.isArray(bill?.payments) ? bill.payments : [];
+}
+
+function settleFields(bill, payments) {
+  const amount = Number(bill.amount) || 0;
+  const paid = round2(payments.reduce((total, item) => total + (Number(item.amount) || 0), 0));
+  const settled = paid >= amount - 0.005;
+  const lastDate = payments.length ? payments[payments.length - 1].date : "";
+  return {
+    payments,
+    paid_amount: paid,
+    status: settled ? "paid" : paid > 0 ? "partial" : "unpaid",
+    paid_date: settled ? lastDate || toISO(new Date()) : "",
+  };
+}
+
+function paymentEntry(amount, date, note) {
+  return { id: crypto.randomUUID(), amount: round2(amount), date, note: note || "" };
+}
+
 export const setBillStatus = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: z.string().min(1), paid: z.boolean() }))
@@ -139,13 +165,57 @@ export const setBillStatus = createServerFn({ method: "POST" })
     const base = context.getBase44();
     const bill = await base.entities.Bill.get(data.id);
 
-    await base.entities.Bill.update(data.id, {
-      status: data.paid ? "paid" : "unpaid",
-      paid_date: data.paid ? toISO(new Date()) : "",
-    });
+    // Reopening clears the payments: the bill is owed in full again.
+    if (!data.paid) {
+      await base.entities.Bill.update(data.id, { status: "unpaid", paid_amount: 0, paid_date: "", payments: [] });
+      return { ok: true, next: null };
+    }
 
-    const next = data.paid ? await queueNextOccurrence(base, bill, context.user) : null;
+    const left = remainingOf(bill);
+    if (left <= 0) return { ok: true, next: null };
+
+    const today = toISO(new Date());
+    const fields = settleFields(bill, [...paymentsOf(bill), paymentEntry(left, today, "Settled in full")]);
+    await base.entities.Bill.update(data.id, fields);
+
+    const next = bill.status !== "paid" ? await queueNextOccurrence(base, { ...bill, ...fields }, context.user) : null;
     return { ok: true, next };
+  });
+
+// Record any amount toward a bill; the balance and status update themselves.
+export const addBillPayment = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id: z.string().min(1),
+      amount: z.number().positive().max(1000000000),
+      date: z.string().min(8).max(10),
+      note: z.string().trim().max(120).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const bill = await base.entities.Bill.get(data.id);
+    if (bill.status === "paid") return { ok: false, error: "This bill is already settled." };
+
+    const fields = settleFields(bill, [...paymentsOf(bill), paymentEntry(data.amount, data.date, data.note)]);
+    await base.entities.Bill.update(bill.id, fields);
+
+    const next =
+      fields.status === "paid" ? await queueNextOccurrence(base, { ...bill, ...fields }, context.user) : null;
+    return { ok: true, remaining: Math.max(0, round2((Number(bill.amount) || 0) - fields.paid_amount)), next };
+  });
+
+// Undo a payment that was recorded by mistake.
+export const removeBillPayment = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1), paymentId: z.string().min(1) }))
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const bill = await base.entities.Bill.get(data.id);
+    const payments = paymentsOf(bill).filter((item) => item.id !== data.paymentId);
+    await base.entities.Bill.update(bill.id, settleFields(bill, payments));
+    return { ok: true };
   });
 
 // Settle several bills at once, from a multi-select or a filtered list.
@@ -163,16 +233,23 @@ export const markBillsPaid = createServerFn({ method: "POST" })
     }
     if (!open.length) return { ok: true, paid: 0 };
 
+    // Whatever is still owed becomes a final payment, so the history explains
+    // the whole amount even when part of it was paid earlier.
+    const settle = (bill) => {
+      const left = remainingOf(bill);
+      const payments = left > 0 ? [...paymentsOf(bill), paymentEntry(left, today, "Settled in full")] : paymentsOf(bill);
+      return { id: bill.id, ...settleFields(bill, payments) };
+    };
+
     const plain = open.filter((bill) => !isRecurring(bill));
     if (plain.length) {
-      await base.entities.Bill.bulkUpdate(
-        plain.map((bill) => ({ id: bill.id, status: "paid", paid_date: today })),
-      );
+      await base.entities.Bill.bulkUpdate(plain.map(settle));
     }
 
     for (const bill of open.filter(isRecurring)) {
-      await base.entities.Bill.update(bill.id, { status: "paid", paid_date: today });
-      await queueNextOccurrence(base, bill, context.user);
+      const { id: _ignored, ...fields } = settle(bill);
+      await base.entities.Bill.update(bill.id, fields);
+      await queueNextOccurrence(base, { ...bill, ...fields }, context.user);
     }
 
     return { ok: true, paid: open.length };

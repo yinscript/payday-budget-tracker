@@ -1,5 +1,6 @@
 import { parseDate, startOfDay } from "@/lib/format";
 import { getPeriod } from "@/lib/payCycle";
+import { remainingOf } from "@/lib/payments";
 
 /**
  * What is left to live on until the current pay period ends, and what that
@@ -12,7 +13,7 @@ export function getAllowance(prefs, bills, income, today = new Date()) {
   const daysLeft = Math.max(1, Math.round((payday - startOfDay(today)) / 86400000) + 1);
 
   const open = bills.filter((b) => b.status !== "paid" && b.due_date && b.due_date <= period.endISO);
-  const due = open.reduce((total, b) => total + (Number(b.amount) || 0), 0);
+  const due = open.reduce((total, b) => total + remainingOf(b), 0);
   const salary = income != null ? Number(income) || 0 : Number(prefs?.salary) || 0;
   const left = salary - due;
 

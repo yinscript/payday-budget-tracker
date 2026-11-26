@@ -3,10 +3,15 @@ import { Check, Repeat } from "lucide-react";
 import { formatMoney, formatDate, dueLabel, daysUntil } from "@/lib/format";
 import { paletteOf } from "@/lib/categories";
 import { isRecurring } from "@/lib/recurrence";
+import { paidOf, remainingOf, paymentState, progressOf } from "@/lib/payments";
 
 /** One compact line in a grouped bill list. */
 export function BillRow({ bill, category, currency, onTogglePaid, selectable = false, selected = false, onToggleSelect }) {
-  const paid = bill.status === "paid";
+  const state = paymentState(bill);
+  const paid = state === "paid";
+  const partial = state === "partial";
+  const paidAmount = paidOf(bill);
+  const left = remainingOf(bill);
   const days = daysUntil(bill.due_date);
   const overdue = !paid && days !== null && days < 0;
   const recurring = isRecurring(bill);
@@ -29,10 +34,20 @@ export function BillRow({ bill, category, currency, onTogglePaid, selectable = f
           </span>
           {recurring ? <Repeat className="h-3 w-3 shrink-0 opacity-70" strokeWidth={2.2} /> : null}
         </div>
+        {partial ? (
+          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-secondary">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${progressOf(bill)}%` }} />
+          </div>
+        ) : null}
       </div>
-      <p className={`shrink-0 text-[14px] font-medium tnum ${paid ? "text-muted-foreground" : "text-foreground"}`}>
-        {formatMoney(bill.amount, currency)}
-      </p>
+      <div className="shrink-0 text-right">
+        <p className={`text-[14px] font-medium tnum ${paid ? "text-muted-foreground line-through" : "text-foreground"}`}>
+          {formatMoney(paid ? bill.amount : left, currency)}
+        </p>
+        {partial ? (
+          <p className="mt-0.5 text-[10.5px] text-muted-foreground tnum">{formatMoney(paidAmount, currency)} paid</p>
+        ) : null}
+      </div>
     </>
   );
 
@@ -72,10 +87,18 @@ export function BillRow({ bill, category, currency, onTogglePaid, selectable = f
           onClick={() => onTogglePaid?.(bill)}
           aria-label={paid ? `Mark ${bill.title} as unpaid` : `Mark ${bill.title} as paid`}
           className={`pointer-events-auto grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border transition-all ${
-            paid ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/60"
+            paid
+              ? "border-primary bg-primary text-primary-foreground"
+              : partial
+                ? "border-primary bg-background hover:bg-primary/10"
+                : "border-border bg-background hover:border-primary/60"
           }`}
         >
-          <Check className={`h-3 w-3 transition-opacity ${paid ? "opacity-100" : "opacity-0"}`} strokeWidth={3} />
+          {paid ? (
+            <Check className="h-3 w-3" strokeWidth={3} />
+          ) : partial ? (
+            <span className="h-[8px] w-[8px] rounded-full bg-primary" />
+          ) : null}
         </button>
         {body}
       </div>

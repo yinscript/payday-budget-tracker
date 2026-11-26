@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { base44 } from "@/api/base44Client";
-import { setBillStatus } from "@/lib/server-fns";
+import { addBillPayment, removeBillPayment, setBillStatus } from "@/lib/server-fns";
 import { recurrenceLabel } from "@/lib/recurrence";
 import { useAuth } from "@/lib/AuthContext";
 import { ReceiptImage } from "@/components/ReceiptImage";
 import { BillForm } from "@/components/BillForm";
+import { PaymentPanel } from "@/components/PaymentPanel";
+import { PaymentHistory } from "@/components/PaymentHistory";
 import { dueLabel, formatDate, formatMoney, parseDate } from "@/lib/format";
 import { paletteOf } from "@/lib/categories";
+import { paidOf, remainingOf, paymentState, progressOf } from "@/lib/payments";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,10 +27,18 @@ import {
 
 export const Route = createFileRoute("/_authed/bills/$billId")({ component: BillDetailPage });
 
+const STATUS_CHIPS = {
+  unpaid: { label: "Unpaid", className: "bg-[#F8EEDB] text-[#8A6417]" },
+  partial: { label: "Part paid", className: "bg-[#EAF0F6] text-[#41607D]" },
+  paid: { label: "Paid", className: "bg-primary/10 text-primary" },
+};
+
 function BillDetailPage() {
   const { billId } = Route.useParams();
   const navigate = useNavigate();
   const runSetStatus = useServerFn(setBillStatus);
+  const runAddPayment = useServerFn(addBillPayment);
+  const runRemovePayment = useServerFn(removeBillPayment);
   const { user } = useAuth();
   const currency = user?.currency || "PHP";
 
@@ -70,6 +82,19 @@ function BillDetailPage() {
     setBusy(false);
   };
 
+  const recordPayment = async (payment) => {
+    const result = await runAddPayment({ data: { id: bill.id, ...payment } });
+    if (result?.ok === false) throw new Error(result.error || "Couldn't record that payment.");
+    toast.success(result?.next ? "Payment recorded · next one added" : "Payment recorded");
+    await load();
+  };
+
+  const removePayment = async (payment) => {
+    await runRemovePayment({ data: { id: bill.id, paymentId: payment.id } });
+    toast.success("Payment removed");
+    await load();
+  };
+
   const remove = async () => {
     await base44.entities.Bill.delete(billId);
     navigate({ to: "/" });
@@ -100,7 +125,12 @@ function BillDetailPage() {
     );
   }
 
-  const paid = bill.status === "paid";
+  const state = paymentState(bill);
+  const paid = state === "paid";
+  const partial = state === "partial";
+  const paidAmount = paidOf(bill);
+  const left = remainingOf(bill);
+  const chip = STATUS_CHIPS[state];
   const palette = paletteOf(categories.find((c) => c.name === bill.category)?.color);
 
   return (
@@ -145,18 +175,28 @@ function BillDetailPage() {
         <p className="mt-3 font-heading text-[36px] leading-none tnum">{formatMoney(bill.amount, currency)}</p>
 
         <div className="mt-4 flex items-center gap-2">
-          <span
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
-              paid ? "bg-primary/10 text-primary" : "bg-[#F8EEDB] text-[#8A6417]"
-            }`}
-          >
-            {paid ? "Paid" : "Unpaid"}
-          </span>
+          <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${chip.className}`}>{chip.label}</span>
           <span className="text-[12px] text-muted-foreground">
             {paid ? `Settled ${formatDate(bill.paid_date, { year: "numeric" })}` : dueLabel(bill.due_date)}
           </span>
         </div>
+
+        {partial ? (
+          <div className="mt-4">
+            <div className="flex items-baseline justify-between gap-2 text-[11.5px] tnum">
+              <span className="text-muted-foreground">{formatMoney(paidAmount, currency)} paid</span>
+              <span className="font-medium text-foreground">{formatMoney(left, currency)} left</span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${progressOf(bill)}%` }} />
+            </div>
+          </div>
+        ) : null}
       </div>
+
+      {paid ? null : <PaymentPanel bill={bill} currency={currency} onRecorded={recordPayment} />}
+
+      <PaymentHistory bill={bill} currency={currency} onRemove={removePayment} />
 
       <div className="divide-y divide-border/70 overflow-hidden rounded-[22px] border border-border/70 bg-card">
         <Row label="Due date" value={parseDate(bill.due_date) ? formatDate(bill.due_date, { year: "numeric", weekday: "short" }) : "No date"} />
@@ -194,13 +234,17 @@ function BillDetailPage() {
         onClick={togglePaid}
         disabled={busy}
         className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[13.5px] font-medium transition-opacity disabled:opacity-60 ${
-          paid
-            ? "border border-border bg-card text-foreground"
-            : "bg-primary text-primary-foreground"
+          paid ? "border border-border bg-card text-foreground" : "bg-primary text-primary-foreground"
         }`}
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" strokeWidth={2.6} />}
-        {paid ? "Mark as unpaid" : "Mark as paid"}
+        {busy ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : paid ? (
+          <RotateCcw className="h-4 w-4" strokeWidth={2.2} />
+        ) : (
+          <Check className="h-4 w-4" strokeWidth={2.6} />
+        )}
+        {paid ? "Mark as unpaid" : partial ? "Mark remaining as paid" : "Mark as paid"}
       </button>
 
       <BillForm
@@ -216,7 +260,7 @@ function BillDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="font-heading text-[20px] font-normal">Delete this bill?</AlertDialogTitle>
             <AlertDialogDescription className="text-[13px]">
-              “{bill.title}” and its receipt will be removed. This can't be undone.
+              “{bill.title}”, its payments and its receipt will be removed. This can't be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

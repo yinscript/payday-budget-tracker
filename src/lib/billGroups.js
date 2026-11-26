@@ -1,6 +1,7 @@
 import { daysUntil } from "@/lib/format";
+import { remainingOf } from "@/lib/payments";
 
-const sum = (items) => items.reduce((total, bill) => total + (Number(bill.amount) || 0), 0);
+const sum = (items) => items.reduce((total, bill) => total + remainingOf(bill), 0);
 
 export const GROUP_MODES = [
   { value: "date", label: "By date" },

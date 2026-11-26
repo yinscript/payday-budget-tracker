@@ -23,19 +23,52 @@
       "type": "string",
       "enum": [
         "unpaid",
+        "partial",
         "paid"
       ],
       "enumColors": [
         "yellow",
+        "blue",
         "green"
       ],
       "default": "unpaid",
-      "description": "Whether the bill has been settled"
+      "description": "Unpaid, partly paid, or fully settled"
+    },
+    "paid_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Total already paid toward this bill"
+    },
+    "payments": {
+      "type": "array",
+      "description": "Each amount paid toward this bill, in the order recorded",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique id of this payment"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Amount paid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the payment was made (YYYY-MM-DD)"
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional note, e.g. which cutoff it came from"
+          }
+        }
+      }
     },
     "paid_date": {
       "type": "string",
       "format": "date",
-      "description": "Date it was marked paid"
+      "description": "Date it was fully paid"
     },
     "recurrence": {
       "type": "string",
@@ -52,7 +85,7 @@
         "green"
       ],
       "default": "once",
-      "description": "How often this expense repeats; the next one is created when it is marked paid"
+      "description": "How often this expense repeats; the next one is created when it is fully paid"
     },
     "receipt_uri": {
       "type": "string",

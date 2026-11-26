@@ -103,6 +103,13 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
       household_id: initial?.household_id || user?.household_id || user?.id || "",
     };
 
+    // A bill that already has payments keeps a status that matches what is left.
+    const alreadyPaid = Number(initial?.paid_amount) || 0;
+    if (initial?.id && alreadyPaid > 0) {
+      payload.status = alreadyPaid >= amount - 0.005 ? "paid" : "partial";
+      payload.paid_date = alreadyPaid >= amount - 0.005 ? initial.paid_date || toISO(new Date()) : "";
+    }
+
     try {
       if (initial?.id) {
         await base44.entities.Bill.update(initial.id, payload);
