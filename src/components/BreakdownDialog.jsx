@@ -79,7 +79,7 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
     if (document.fonts?.ready) await document.fonts.ready;
     const canvas = await html2canvas(captureRef.current, {
       scale: 2,
-      backgroundColor: "#FBF7EF",
+      backgroundColor: "#FFFFFF",
       useCORS: true,
       logging: false,
     });
