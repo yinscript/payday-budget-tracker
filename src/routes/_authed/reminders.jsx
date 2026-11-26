@@ -4,7 +4,7 @@ import { ArrowLeft, BellRing, CheckCircle2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { setBillStatus } from "@/lib/server-fns";
 import { useBillsData } from "@/hooks/useBillsData";
-import { BillCard } from "@/components/BillCard";
+import { BillRow } from "@/components/BillRow";
 import { daysUntil, formatMoney } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/reminders")({ component: RemindersPage });
@@ -89,17 +89,19 @@ function RemindersPage() {
                 {formatMoney(sum(group.items), prefs.currency)}
               </span>
             </div>
-            <ul className="mt-3 space-y-2.5">
-              {group.items.map((bill) => (
-                <BillCard
-                  key={bill.id}
-                  bill={bill}
-                  category={categories.find((c) => c.name === bill.category)}
-                  currency={prefs.currency}
-                  onTogglePaid={togglePaid}
-                />
-              ))}
-            </ul>
+            <div className="mt-2 overflow-hidden rounded-[14px] border border-border/70 bg-card">
+              <ul className="divide-y divide-border/60">
+                {group.items.map((bill) => (
+                  <BillRow
+                    key={bill.id}
+                    bill={bill}
+                    category={categories.find((c) => c.name === bill.category)}
+                    currency={prefs.currency}
+                    onTogglePaid={togglePaid}
+                  />
+                ))}
+              </ul>
+            </div>
           </section>
         ))
       )}

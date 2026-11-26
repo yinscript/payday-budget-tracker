@@ -9,7 +9,18 @@ const LINE = "#E4D9C6";
 const GREEN = "#2F6B54";
 const DARK = "#16302A";
 
-export function ExpenseBreakdownCard({ items, currency, periodLabel, userName, todayLabel }) {
+export function ExpenseBreakdownCard({
+  items,
+  currency,
+  title,
+  rangeLabel,
+  userName,
+  todayLabel,
+  showCategory = true,
+  showDueDate = true,
+  showCount = true,
+  showTotal = true,
+}) {
   const total = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
 
   return (
@@ -20,7 +31,7 @@ export function ExpenseBreakdownCard({ items, currency, periodLabel, userName, t
         background: CREAM,
         border: `1px solid ${LINE}`,
         borderRadius: 26,
-        padding: "32px 28px 26px",
+        padding: "30px 26px 24px",
         color: INK,
         fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
       }}
@@ -39,85 +50,89 @@ export function ExpenseBreakdownCard({ items, currency, periodLabel, userName, t
           >
             Payment breakdown
           </p>
-          <p style={{ margin: "10px 0 0", fontFamily: "'Fraunces', Georgia, serif", fontSize: 23, lineHeight: 1.15 }}>
-            {periodLabel}
+          <p style={{ margin: "9px 0 0", fontFamily: "'Fraunces', Georgia, serif", fontSize: 22, lineHeight: 1.15 }}>
+            {title || "Selected expenses"}
           </p>
-          {userName ? <p style={{ margin: "5px 0 0", fontSize: 12, color: MUTED }}>{userName}</p> : null}
+          {rangeLabel ? <p style={{ margin: "5px 0 0", fontSize: 11.5, color: MUTED }}>{rangeLabel}</p> : null}
+          {userName ? <p style={{ margin: "3px 0 0", fontSize: 11.5, color: MUTED }}>{userName}</p> : null}
         </div>
-        <p style={{ margin: 0, fontSize: 11, color: MUTED, whiteSpace: "nowrap" }}>{todayLabel}</p>
+        <p style={{ margin: 0, fontSize: 10.5, color: MUTED, whiteSpace: "nowrap" }}>{todayLabel}</p>
       </div>
 
-      <div style={{ marginTop: 20 }}>
-        {items.map((item, index) => (
-          <div
-            key={item.id || index}
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              justifyContent: "space-between",
-              gap: 18,
-              padding: "13px 0",
-              borderTop: index === 0 ? "none" : `1px dashed ${LINE}`,
-            }}
-          >
-            <div style={{ minWidth: 0 }}>
-              <p style={{ margin: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.3 }}>{item.title}</p>
-              <p style={{ margin: "4px 0 0", fontSize: 11, color: MUTED }}>
-                {item.category || "Uncategorised"} · {formatDate(item.due_date)}
+      <div style={{ marginTop: 18 }}>
+        {items.map((item, index) => {
+          const meta = [
+            showCategory ? item.category || "Uncategorised" : null,
+            showDueDate ? formatDate(item.due_date) : null,
+          ].filter(Boolean);
+
+          return (
+            <div
+              key={item.id || index}
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: 18,
+                padding: "11px 0",
+                borderTop: index === 0 ? "none" : `1px dashed ${LINE}`,
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <p style={{ margin: 0, fontSize: 13.5, fontWeight: 500, lineHeight: 1.3 }}>{item.title}</p>
+                {meta.length ? (
+                  <p style={{ margin: "3px 0 0", fontSize: 10.5, color: MUTED }}>{meta.join(" · ")}</p>
+                ) : null}
+              </div>
+              <p style={{ margin: 0, fontSize: 13.5, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                {formatMoney(item.amount, currency)}
               </p>
             </div>
-            <p style={{ margin: 0, fontSize: 14, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-              {formatMoney(item.amount, currency)}
-            </p>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      <div
-        style={{
-          marginTop: 16,
-          background: DARK,
-          borderRadius: 18,
-          padding: "16px 18px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-        }}
-      >
-        <div>
+      {showTotal ? (
+        <div
+          style={{
+            marginTop: 14,
+            background: DARK,
+            borderRadius: 16,
+            padding: "14px 16px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <div>
+            <p style={{ margin: 0, fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: "#A9BDB2" }}>
+              Total
+            </p>
+            {showCount ? (
+              <p style={{ margin: "4px 0 0", fontSize: 11, color: "#C9D6CE" }}>
+                {items.length} {items.length === 1 ? "expense" : "expenses"}
+              </p>
+            ) : null}
+          </div>
           <p
             style={{
               margin: 0,
-              fontSize: 10,
-              letterSpacing: "0.2em",
-              textTransform: "uppercase",
-              color: "#A9BDB2",
+              fontFamily: "'Fraunces', Georgia, serif",
+              fontSize: 27,
+              lineHeight: 1,
+              color: "#F6F2E9",
+              fontVariantNumeric: "tabular-nums",
             }}
           >
-            Total
-          </p>
-          <p style={{ margin: "5px 0 0", fontSize: 11.5, color: "#C9D6CE" }}>
-            {items.length} {items.length === 1 ? "expense" : "expenses"}
+            {formatMoney(total, currency)}
           </p>
         </div>
-        <p
-          style={{
-            margin: 0,
-            fontFamily: "'Fraunces', Georgia, serif",
-            fontSize: 29,
-            lineHeight: 1,
-            color: "#F6F2E9",
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {formatMoney(total, currency)}
-        </p>
-      </div>
+      ) : null}
 
       <p
         style={{
-          margin: "18px 0 0",
+          margin: "16px 0 0",
           fontSize: 10,
           letterSpacing: "0.18em",
           textTransform: "uppercase",

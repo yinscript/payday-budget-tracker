@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { toISO } from "@/lib/format";
-import { nextDueDate } from "@/lib/recurrence";
+import { isRecurring, nextDueDate } from "@/lib/recurrence";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -108,6 +108,30 @@ export const leaveHousehold = createServerFn({ method: "POST" })
 
 // Marking a bill paid also queues the next occurrence of a repeating expense,
 // so it lands in the right upcoming list without anyone re-typing it.
+async function queueNextOccurrence(base, bill, user) {
+  if (!isRecurring(bill)) return null;
+  const nextDate = nextDueDate(bill.due_date, bill.recurrence, user);
+  if (!nextDate) return null;
+
+  const existing = await base.entities.Bill.filter({ due_date: nextDate, title: bill.title }, { limit: 5 });
+  const alreadyThere = (existing?.items ?? []).some(
+    (item) => (item.household_id || "") === (bill.household_id || ""),
+  );
+  if (alreadyThere) return null;
+
+  return base.entities.Bill.create({
+    title: bill.title,
+    amount: bill.amount,
+    category: bill.category || "",
+    due_date: nextDate,
+    status: "unpaid",
+    reminder_days: bill.reminder_days ?? 3,
+    notes: bill.notes || "",
+    recurrence: bill.recurrence,
+    household_id: bill.household_id || "",
+  });
+}
+
 export const setBillStatus = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: z.string().min(1), paid: z.boolean() }))
@@ -120,32 +144,36 @@ export const setBillStatus = createServerFn({ method: "POST" })
       paid_date: data.paid ? toISO(new Date()) : "",
     });
 
-    let next = null;
-    if (data.paid && bill.recurrence && bill.recurrence !== "once") {
-      const nextDate = nextDueDate(bill.due_date, bill.recurrence, context.user);
-      if (nextDate) {
-        const existing = await base.entities.Bill.filter(
-          { due_date: nextDate, title: bill.title },
-          { limit: 5 },
-        );
-        const alreadyThere = (existing?.items ?? []).some(
-          (item) => (item.household_id || "") === (bill.household_id || ""),
-        );
-        if (!alreadyThere) {
-          next = await base.entities.Bill.create({
-            title: bill.title,
-            amount: bill.amount,
-            category: bill.category || "",
-            due_date: nextDate,
-            status: "unpaid",
-            reminder_days: bill.reminder_days ?? 3,
-            notes: bill.notes || "",
-            recurrence: bill.recurrence,
-            household_id: bill.household_id || "",
-          });
-        }
-      }
+    const next = data.paid ? await queueNextOccurrence(base, bill, context.user) : null;
+    return { ok: true, next };
+  });
+
+// Settle several bills at once, from a multi-select or a filtered list.
+export const markBillsPaid = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ ids: z.array(z.string().min(1)).max(60) }))
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const today = toISO(new Date());
+
+    const open = [];
+    for (const id of Array.from(new Set(data.ids))) {
+      const bill = await base.entities.Bill.get(id).catch(() => null);
+      if (bill && bill.status !== "paid") open.push(bill);
+    }
+    if (!open.length) return { ok: true, paid: 0 };
+
+    const plain = open.filter((bill) => !isRecurring(bill));
+    if (plain.length) {
+      await base.entities.Bill.bulkUpdate(
+        plain.map((bill) => ({ id: bill.id, status: "paid", paid_date: today })),
+      );
     }
 
-    return { ok: true, next };
+    for (const bill of open.filter(isRecurring)) {
+      await base.entities.Bill.update(bill.id, { status: "paid", paid_date: today });
+      await queueNextOccurrence(base, bill, context.user);
+    }
+
+    return { ok: true, paid: open.length };
   });
