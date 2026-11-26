@@ -6,14 +6,7 @@ export function PaydayCard({ allowance, currency, periodLabel, paid }) {
 
   return (
     <section className="rounded-[18px] border border-border/70 bg-card p-4">
-      <div className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2">
-        <span className="text-[11.5px] text-muted-foreground">Income this payday</span>
-        <span className="text-[13px] font-medium tnum">
-          {hasIncome ? formatMoney(salary, currency) : "Not set"}
-        </span>
-      </div>
-
-      <div className="mt-3 flex items-end justify-between gap-3">
+      <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] text-muted-foreground">
             {hasIncome ? (shortfall ? "Short by" : "Left to spend") : "Bills this payday"}
@@ -24,6 +17,11 @@ export function PaydayCard({ allowance, currency, periodLabel, paid }) {
             }`}
           >
             {formatMoney(hasIncome ? Math.abs(left) : due, currency)}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground tnum">
+            {hasIncome
+              ? `${formatMoney(salary, currency)} income − ${formatMoney(due, currency)} bills`
+              : "No income set · add it in Settings"}
           </p>
         </div>
         <p className="shrink-0 pb-0.5 text-right text-[11px] leading-tight text-muted-foreground">
