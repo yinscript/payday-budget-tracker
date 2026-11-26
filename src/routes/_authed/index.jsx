@@ -8,7 +8,7 @@ import { markBillsPaid, setBillStatus } from "@/lib/server-fns";
 import { useBillsData } from "@/hooks/useBillsData";
 import { getPeriod } from "@/lib/payCycle";
 import { getAllowance } from "@/lib/allowance";
-import { incomeForPeriod, incomeRecordFor, savePaydayIncome } from "@/lib/paydayIncome";
+import { incomeForPeriod } from "@/lib/paydayIncome";
 import { formatMoney } from "@/lib/format";
 import { paidOf, paymentState, remainingOf, withRemaining } from "@/lib/payments";
 import { groupBills, matchesWhen, GROUP_MODES, WHEN_FILTERS } from "@/lib/billGroups";
@@ -44,7 +44,6 @@ function BillsPage() {
   const firstName = (user?.full_name || "").split(" ")[0];
 
   const income = incomeForPeriod(incomes, prefs, period.startISO);
-  const incomeRecord = incomeRecordFor(incomes, period.startISO);
   const allowance = useMemo(() => getAllowance(prefs, bills, income), [prefs, bills, income]);
 
   const sum = (list) => list.reduce((total, b) => total + (Number(b.amount) || 0), 0);
@@ -104,16 +103,6 @@ function BillsPage() {
     }
   };
 
-  const saveIncome = async (amount) => {
-    await savePaydayIncome({
-      record: incomeRecord,
-      periodStartISO: period.startISO,
-      amount,
-      householdId: user?.household_id || user?.id || "",
-    });
-    await reload();
-  };
-
   const openNew = () => {
     setFormOpen(true);
   };
@@ -145,7 +134,6 @@ function BillsPage() {
         currency={prefs.currency}
         periodLabel={period.label}
         paid={paidThisPeriod}
-        onSaveIncome={saveIncome}
       />
 
       {error ? (

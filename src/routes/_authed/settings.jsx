@@ -10,13 +10,14 @@ import { SCHEDULES } from "@/lib/payCycle";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SalaryCard } from "@/components/SalaryCard";
+import { PaydayIncomeCard } from "@/components/PaydayIncomeCard";
 import { HouseholdCard } from "@/components/HouseholdCard";
 
 export const Route = createFileRoute("/_authed/settings")({ component: SettingsPage });
 
 function SettingsPage() {
   const { user, refresh, logout } = useAuth();
-  const { categories, prefs, reload } = useBillsData();
+  const { categories, incomes, prefs, reload } = useBillsData();
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [newName, setNewName] = useState("");
   const [newKind, setNewKind] = useState("pay");
@@ -116,6 +117,8 @@ function SettingsPage() {
           </SelectContent>
         </Select>
       </section>
+
+      <PaydayIncomeCard incomes={incomes} prefs={prefs} onSaved={reload} />
 
       <SalaryCard salary={prefs.salary} currency={prefs.currency} onSaved={reload} />
 
