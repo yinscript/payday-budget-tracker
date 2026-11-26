@@ -1,0 +1,265 @@
+import { useEffect, useRef, useState } from "react";
+import { Camera, Loader2, X } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ReceiptImage } from "@/components/ReceiptImage";
+import { toISO } from "@/lib/format";
+import { useAuth } from "@/lib/AuthContext";
+
+const REMINDER_OPTIONS = [
+  { value: "0", label: "On the due date" },
+  { value: "1", label: "1 day before" },
+  { value: "2", label: "2 days before" },
+  { value: "3", label: "3 days before" },
+  { value: "7", label: "1 week before" },
+];
+
+function emptyForm() {
+  return {
+    title: "",
+    amount: "",
+    category: "",
+    due_date: toISO(new Date()),
+    reminder_days: "3",
+    notes: "",
+    receipt_uri: "",
+  };
+}
+
+export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
+  const { user } = useAuth();
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setError("");
+    if (initial) {
+      setForm({
+        title: initial.title || "",
+        amount: initial.amount != null ? String(initial.amount) : "",
+        category: initial.category || categories[0]?.name || "",
+        due_date: initial.due_date || toISO(new Date()),
+        reminder_days: String(initial.reminder_days ?? 3),
+        notes: initial.notes || "",
+        receipt_uri: initial.receipt_uri || "",
+      });
+    } else {
+      setForm({ ...emptyForm(), category: categories[0]?.name || "" });
+    }
+  }, [open, initial, categories]);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target?.value ?? e }));
+
+  const handleFile = async (file) => {
+    if (!file) return;
+    setUploading(true);
+    setError("");
+    try {
+      const res = await base44.integrations.Core.UploadPrivateFile({ file });
+      setForm((f) => ({ ...f, receipt_uri: res.file_uri }));
+    } catch {
+      setError("Couldn't upload that photo. Try again.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.title.trim()) {
+      setError("Give this bill a name.");
+      return;
+    }
+    const amount = Number(form.amount);
+    if (!amount || amount <= 0) {
+      setError("Enter an amount greater than zero.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    const payload = {
+      title: form.title.trim(),
+      amount,
+      category: form.category,
+      due_date: form.due_date,
+      reminder_days: Number(form.reminder_days) || 0,
+      notes: form.notes.trim(),
+      receipt_uri: form.receipt_uri || "",
+      household_id: initial?.household_id || user?.household_id || user?.id || "",
+    };
+
+    try {
+      if (initial?.id) {
+        await base44.entities.Bill.update(initial.id, payload);
+      } else {
+        await base44.entities.Bill.create({ ...payload, status: "unpaid" });
+      }
+      await onSaved?.();
+      onOpenChange(false);
+    } catch {
+      setError("Couldn't save this bill. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-[24px] border-border/70 p-0 sm:max-w-[440px]">
+        <form onSubmit={submit} className="p-5">
+          <DialogHeader className="mb-4 text-left">
+            <DialogTitle className="font-heading text-[22px] font-normal tracking-[-0.01em]">
+              {initial ? "Edit bill" : "New bill"}
+            </DialogTitle>
+            <DialogDescription className="text-[12.5px] text-muted-foreground">
+              {initial ? "Update the details of this bill." : "Add a bill or an amount you want to set aside."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3.5">
+            <div>
+              <Label htmlFor="bill-title" className="text-[12px] text-muted-foreground">What is it for?</Label>
+              <Input
+                id="bill-title"
+                value={form.title}
+                onChange={set("title")}
+                placeholder="Rent, groceries, savings…"
+                className="mt-1.5 h-11 rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="bill-amount" className="text-[12px] text-muted-foreground">Amount</Label>
+                <Input
+                  id="bill-amount"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={form.amount}
+                  onChange={set("amount")}
+                  placeholder="0"
+                  className="mt-1.5 h-11 rounded-xl tnum"
+                />
+              </div>
+              <div>
+                <Label htmlFor="bill-due" className="text-[12px] text-muted-foreground">Due date</Label>
+                <Input
+                  id="bill-due"
+                  type="date"
+                  value={form.due_date}
+                  onChange={set("due_date")}
+                  className="mt-1.5 h-11 rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-[12px] text-muted-foreground">Category</Label>
+                <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
+                  <SelectTrigger className="mt-1.5 h-11 rounded-xl">
+                    <SelectValue placeholder="Pick one" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.id || cat.name} value={cat.name}>
+                        {cat.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-[12px] text-muted-foreground">Remind me</Label>
+                <Select
+                  value={form.reminder_days}
+                  onValueChange={(v) => setForm((f) => ({ ...f, reminder_days: v }))}
+                >
+                  <SelectTrigger className="mt-1.5 h-11 rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REMINDER_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-[12px] text-muted-foreground">Receipt</Label>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleFile(e.target.files?.[0])}
+              />
+              {form.receipt_uri ? (
+                <div className="mt-1.5 flex items-center gap-3 rounded-xl border border-border/80 bg-secondary/40 p-2">
+                  <ReceiptImage fileUri={form.receipt_uri} className="h-14 w-14 rounded-lg object-cover" />
+                  <span className="flex-1 text-[12px] text-muted-foreground">Receipt attached</span>
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, receipt_uri: "" }))}
+                    className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
+                    aria-label="Remove receipt"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploading}
+                  className="mt-1.5 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 text-[12.5px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                >
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                  {uploading ? "Uploading…" : "Attach a photo"}
+                </button>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="bill-notes" className="text-[12px] text-muted-foreground">Notes</Label>
+              <Textarea
+                id="bill-notes"
+                value={form.notes}
+                onChange={set("notes")}
+                placeholder="Optional"
+                rows={2}
+                className="mt-1.5 rounded-xl"
+              />
+            </div>
+
+            {error && <p className="text-[12px] text-destructive">{error}</p>}
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving || uploading}
+            className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-[13.5px] font-medium text-primary-foreground transition-opacity disabled:opacity-60"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {initial ? "Save changes" : "Add bill"}
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,112 @@
+{
+  "type": "object",
+  "name": "Bill",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Name of the bill or expense"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Amount due"
+    },
+    "category": {
+      "type": "string",
+      "description": "Category name the bill belongs to"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the bill is due (YYYY-MM-DD)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "unpaid",
+        "paid"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "unpaid",
+      "description": "Whether the bill has been settled"
+    },
+    "paid_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date it was marked paid"
+    },
+    "receipt_uri": {
+      "type": "string",
+      "description": "Private storage reference to the receipt photo"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-form notes"
+    },
+    "reminder_days": {
+      "type": "number",
+      "default": 3,
+      "description": "How many days before the due date to be reminded"
+    },
+    "household_id": {
+      "type": "string",
+      "description": "Household this bill is shared with"
+    }
+  },
+  "required": [
+    "title",
+    "amount"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

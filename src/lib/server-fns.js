@@ -1,0 +1,105 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth-middleware";
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function makeJoinCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  let code = "";
+  for (const byte of bytes) code += CODE_ALPHABET[byte % CODE_ALPHABET.length];
+  return code;
+}
+
+// Bills and categories someone created while on their own move into the
+// household they just joined, so nothing they already tracked disappears.
+async function adoptPersonalRecords(admin, userId, householdId) {
+  try {
+    await admin.entities.Bill.updateMany(
+      { created_by_id: userId },
+      { $set: { household_id: householdId } },
+    );
+    await admin.entities.Category.updateMany(
+      { created_by_id: userId },
+      { $set: { household_id: householdId } },
+    );
+  } catch {
+    // A failed move must not block the household itself.
+  }
+}
+
+export const createHousehold = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ name: z.string().trim().min(1).max(60) }))
+  .handler(async ({ data, context }) => {
+    const userId = context.user.id;
+    const admin = context.getBase44().asServiceRole;
+
+    const household = await context.getBase44().entities.Household.create({
+      name: data.name,
+      join_code: makeJoinCode(),
+      members: [userId],
+    });
+
+    await admin.entities.User.update(userId, {
+      household_id: household.id,
+      household_name: household.name,
+    });
+    await adoptPersonalRecords(admin, userId, household.id);
+
+    return { ok: true, household };
+  });
+
+export const joinHousehold = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ code: z.string().trim().min(4).max(12) }))
+  .handler(async ({ data, context }) => {
+    const userId = context.user.id;
+    const admin = context.getBase44().asServiceRole;
+
+    const page = await admin.entities.Household.filter(
+      { join_code: data.code.toUpperCase() },
+      { limit: 1 },
+    );
+    const household = page?.items?.[0];
+    if (!household) return { ok: false, error: "That code doesn't match a household." };
+
+    const members = Array.from(new Set([...(household.members || []), userId]));
+    await admin.entities.Household.update(household.id, { members });
+    await admin.entities.User.update(userId, {
+      household_id: household.id,
+      household_name: household.name,
+    });
+    await adoptPersonalRecords(admin, userId, household.id);
+
+    return { ok: true, household: { ...household, members } };
+  });
+
+export const leaveHousehold = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const userId = context.user.id;
+    const householdId = context.user.household_id;
+    const admin = context.getBase44().asServiceRole;
+
+    await admin.entities.User.update(userId, { household_id: userId, household_name: "" });
+
+    if (householdId && householdId !== userId) {
+      // Their own records come back out with them; the household keeps the rest.
+      await admin.entities.Bill.updateMany(
+        { created_by_id: userId, household_id: householdId },
+        { $set: { household_id: userId } },
+      );
+      await admin.entities.Category.updateMany(
+        { created_by_id: userId, household_id: householdId },
+        { $set: { household_id: userId } },
+      );
+      const household = await admin.entities.Household.get(householdId).catch(() => null);
+      if (household) {
+        const members = (household.members || []).filter((id) => id !== userId);
+        await admin.entities.Household.update(householdId, { members });
+      }
+    }
+
+    return { ok: true };
+  });

@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "name": "User",
+  "properties": {
+    "pay_schedule": {
+      "type": "string",
+      "enum": [
+        "semi_monthly",
+        "biweekly"
+      ],
+      "default": "semi_monthly"
+    },
+    "pay_anchor": {
+      "type": "string",
+      "format": "date"
+    },
+    "currency": {
+      "type": "string",
+      "default": "PHP"
+    },
+    "salary": {
+      "type": "number",
+      "description": "Amount received each payday"
+    },
+    "household_id": {
+      "type": "string",
+      "description": "Household this person shares bills with",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "household_name": {
+      "type": "string",
+      "description": "Display name of the household",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    }
+  }
+}

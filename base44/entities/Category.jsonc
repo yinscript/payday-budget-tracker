@@ -1,0 +1,84 @@
+{
+  "type": "object",
+  "name": "Category",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Category label, e.g. To Pay, To Keep/Save"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "pay",
+        "save"
+      ],
+      "enumColors": [
+        "red",
+        "green"
+      ],
+      "default": "pay",
+      "description": "Money going out (pay) or money set aside (save)"
+    },
+    "color": {
+      "type": "string",
+      "description": "Palette key used for the dot and chips"
+    },
+    "household_id": {
+      "type": "string",
+      "description": "Household this category is shared with"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
