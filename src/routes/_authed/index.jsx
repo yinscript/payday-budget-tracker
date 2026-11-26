@@ -1,35 +1,44 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BellRing, Plus, Settings2 } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { BellRing, Download, Plus, Settings2, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/AuthContext";
+import { setBillStatus } from "@/lib/server-fns";
 import { useBillsData } from "@/hooks/useBillsData";
 import { getPeriod } from "@/lib/payCycle";
 import { getAllowance } from "@/lib/allowance";
-import { formatMoney, daysUntil, toISO } from "@/lib/format";
+import { incomeForPeriod, incomeRecordFor, savePaydayIncome } from "@/lib/paydayIncome";
+import { formatMoney, daysUntil } from "@/lib/format";
 import { paletteOf } from "@/lib/categories";
-import { SummaryCard } from "@/components/SummaryCard";
-import { AllowanceCard } from "@/components/AllowanceCard";
+import { PaydayCard } from "@/components/PaydayCard";
 import { BillCard } from "@/components/BillCard";
 import { BillForm } from "@/components/BillForm";
+import { BreakdownDialog } from "@/components/BreakdownDialog";
 
 export const Route = createFileRoute("/_authed/")({ component: BillsPage });
 
 function BillsPage() {
   const { user } = useAuth();
-  const { bills, categories, prefs, loading, error, reload } = useBillsData();
+  const { bills, categories, incomes, prefs, loading, error, reload } = useBillsData();
+  const runSetStatus = useServerFn(setBillStatus);
+
   const [scope, setScope] = useState("period");
   const [activeCat, setActiveCat] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState([]);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const period = useMemo(() => getPeriod(prefs), [prefs]);
   const monthName = new Date().toLocaleDateString("en-US", { month: "long" });
   const firstName = (user?.full_name || "").split(" ")[0];
-  const allowance = useMemo(() => getAllowance(prefs, bills), [prefs, bills]);
+
+  const income = incomeForPeriod(incomes, prefs, period.startISO);
+  const incomeRecord = incomeRecordFor(incomes, period.startISO);
+  const allowance = useMemo(() => getAllowance(prefs, bills, income), [prefs, bills, income]);
 
   const sum = (list) => list.reduce((total, b) => total + (Number(b.amount) || 0), 0);
-  const kindOf = (name) => categories.find((c) => c.name === name)?.kind || "pay";
 
   const periodBills = useMemo(
     () => bills.filter((b) => b.due_date && b.due_date >= period.startISO && b.due_date <= period.endISO),
@@ -40,9 +49,6 @@ function BillsPage() {
   const visible = activeCat === "all" ? source : source.filter((b) => b.category === activeCat);
 
   const paid = sum(periodBills.filter((b) => b.status === "paid"));
-  const total = sum(periodBills);
-  const toKeep = sum(periodBills.filter((b) => kindOf(b.category) === "save"));
-  const toPay = sum(periodBills.filter((b) => kindOf(b.category) !== "save"));
 
   const dueSoon = bills.filter((b) => {
     if (b.status === "paid") return false;
@@ -50,11 +56,37 @@ function BillsPage() {
     return days !== null && days <= 7;
   }).length;
 
+  const selectedBills = useMemo(
+    () => bills.filter((b) => selected.includes(b.id)),
+    [bills, selected],
+  );
+  const selectedTotal = sum(selectedBills);
+
   const togglePaid = async (bill) => {
-    const isPaid = bill.status === "paid";
-    await base44.entities.Bill.update(bill.id, {
-      status: isPaid ? "unpaid" : "paid",
-      paid_date: isPaid ? "" : toISO(new Date()),
+    await runSetStatus({ data: { id: bill.id, paid: bill.status !== "paid" } });
+    await reload();
+  };
+
+  const toggleSelect = (bill) => {
+    setSelected((list) => (list.includes(bill.id) ? list.filter((id) => id !== bill.id) : [...list, bill.id]));
+  };
+
+  const selectAll = () => {
+    const openIds = visible.filter((b) => b.status !== "paid").map((b) => b.id);
+    setSelected((list) => (openIds.every((id) => list.includes(id)) ? [] : openIds));
+  };
+
+  const exitSelect = () => {
+    setSelectMode(false);
+    setSelected([]);
+  };
+
+  const saveIncome = async (amount) => {
+    await savePaydayIncome({
+      record: incomeRecord,
+      periodStartISO: period.startISO,
+      amount,
+      householdId: user?.household_id || user?.id || "",
     });
     await reload();
   };
@@ -83,39 +115,35 @@ function BillsPage() {
         </Link>
       </header>
 
-      <SummaryCard
-        periodLabel={period.label}
-        total={total}
-        paid={paid}
-        toPay={toPay}
-        toKeep={toKeep}
+      <PaydayCard
+        allowance={allowance}
         currency={prefs.currency}
-        count={periodBills.length}
+        periodLabel={period.label}
+        paid={paid}
+        onSaveIncome={saveIncome}
       />
 
-      <AllowanceCard allowance={allowance} currency={prefs.currency} />
-
-      {dueSoon > 0 && (
+      {dueSoon > 0 ? (
         <Link
           to="/reminders"
-          className="flex items-center gap-3 rounded-2xl border border-[#EBCFC4] bg-[#F8E9E2] px-4 py-3 text-[#8E4429] transition-colors hover:bg-[#F5E1D8]"
+          className="flex items-center gap-2.5 px-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
         >
-          <BellRing className="h-4 w-4 shrink-0" strokeWidth={2} />
-          <span className="flex-1 text-[13px] font-medium">
+          <BellRing className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+          <span className="flex-1">
             {dueSoon} {dueSoon === 1 ? "bill needs" : "bills need"} attention in the next 7 days
           </span>
-          <span className="text-[12px] opacity-70">View</span>
+          <span className="font-medium">View</span>
         </Link>
-      )}
+      ) : null}
 
-      {error && (
+      {error ? (
         <div className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 text-[12.5px] text-muted-foreground">
           {error}
           <button type="button" onClick={reload} className="font-medium text-primary">
             Try again
           </button>
         </div>
-      )}
+      ) : null}
 
       <section>
         <div className="flex items-center justify-between">
@@ -139,7 +167,7 @@ function BillsPage() {
           </div>
         </div>
 
-        <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <FilterChip active={activeCat === "all"} onClick={() => setActiveCat("all")} label="All" />
           {categories.map((cat) => (
             <FilterChip
@@ -152,13 +180,24 @@ function BillsPage() {
           ))}
         </div>
 
-        <div className="mt-4 flex items-baseline justify-between text-[12px] text-muted-foreground">
+        <div className="mt-3 flex items-center justify-between text-[12px] text-muted-foreground">
           <span>
             {visible.length} {visible.length === 1 ? "bill" : "bills"}
           </span>
-          <span className="tnum">
-            Total <span className="font-medium text-foreground">{formatMoney(sum(visible), prefs.currency)}</span>
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="tnum">
+              Total <span className="font-medium text-foreground">{formatMoney(sum(visible), prefs.currency)}</span>
+            </span>
+            {!selectMode && visible.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectMode(true)}
+                className="text-[12px] font-medium text-primary"
+              >
+                Select
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {loading ? (
@@ -190,24 +229,64 @@ function BillsPage() {
                 category={categories.find((c) => c.name === bill.category)}
                 currency={prefs.currency}
                 onTogglePaid={togglePaid}
+                selectable={selectMode}
+                selected={selected.includes(bill.id)}
+                onToggleSelect={toggleSelect}
               />
             ))}
           </ul>
         )}
       </section>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-[86px] z-30">
-        <div className="mx-auto flex w-full max-w-[520px] justify-end px-5">
-          <button
-            type="button"
-            onClick={openNew}
-            className="pointer-events-auto flex items-center gap-2 rounded-full bg-primary px-5 py-3.5 text-[13px] font-medium text-primary-foreground shadow-[0_18px_34px_-16px_rgba(22,48,42,0.85)] transition-transform active:scale-[0.97]"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.4} />
-            Add bill
-          </button>
+      {selectMode ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[86px] z-30">
+          <div className="mx-auto w-full max-w-[560px] px-5 md:max-w-[640px]">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 shadow-[0_18px_34px_-22px_rgba(22,48,42,0.55)]">
+              <button
+                type="button"
+                onClick={selectAll}
+                className="rounded-full px-2 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                All
+              </button>
+              <span className="flex-1 truncate text-[12px] tnum text-muted-foreground">
+                {selectedBills.length} selected ·{" "}
+                <span className="font-medium text-foreground">{formatMoney(selectedTotal, prefs.currency)}</span>
+              </span>
+              <button
+                type="button"
+                onClick={exitSelect}
+                aria-label="Cancel selection"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                disabled={selectedBills.length === 0}
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-foreground disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" strokeWidth={2.2} />
+                Image
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[86px] z-30">
+          <div className="mx-auto flex w-full max-w-[560px] justify-end px-5 md:max-w-[640px]">
+            <button
+              type="button"
+              onClick={openNew}
+              className="pointer-events-auto flex items-center gap-2 rounded-full bg-primary px-5 py-3.5 text-[13px] font-medium text-primary-foreground shadow-[0_18px_34px_-16px_rgba(22,48,42,0.85)] transition-transform active:scale-[0.97]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.4} />
+              Add bill
+            </button>
+          </div>
+        </div>
+      )}
 
       <BillForm
         open={formOpen}
@@ -215,6 +294,15 @@ function BillsPage() {
         initial={editing}
         categories={categories}
         onSaved={reload}
+      />
+
+      <BreakdownDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        items={selectedBills}
+        currency={prefs.currency}
+        periodLabel={scope === "period" ? period.label : "Selected bills"}
+        userName={user?.full_name || ""}
       />
     </div>
   );
@@ -225,13 +313,16 @@ function FilterChip({ active, onClick, label, color }) {
     <button
       type="button"
       onClick={onClick}
-      className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
-        active
-          ? "border-primary/25 bg-primary/10 text-primary"
-          : "border-border/80 bg-card text-muted-foreground hover:text-foreground"
+      className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+        active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"
       }`}
     >
-      {color && <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />}
+      {color ? (
+        <span
+          className="h-1.5 w-1.5 rounded-full"
+          style={{ backgroundColor: color, opacity: active ? 1 : 0.5 }}
+        />
+      ) : null}
       {label}
     </button>
   );

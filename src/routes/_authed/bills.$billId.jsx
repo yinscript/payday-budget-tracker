@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Check, Loader2, Pencil, Trash2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import { base44 } from "@/api/base44Client";
+import { setBillStatus } from "@/lib/server-fns";
+import { recurrenceLabel } from "@/lib/recurrence";
 import { useAuth } from "@/lib/AuthContext";
 import { ReceiptImage } from "@/components/ReceiptImage";
 import { BillForm } from "@/components/BillForm";
-import { dueLabel, formatDate, formatMoney, parseDate, toISO } from "@/lib/format";
+import { dueLabel, formatDate, formatMoney, parseDate } from "@/lib/format";
 import { paletteOf } from "@/lib/categories";
 import {
   AlertDialog,
@@ -23,6 +26,7 @@ export const Route = createFileRoute("/_authed/bills/$billId")({ component: Bill
 function BillDetailPage() {
   const { billId } = Route.useParams();
   const navigate = useNavigate();
+  const runSetStatus = useServerFn(setBillStatus);
   const { user } = useAuth();
   const currency = user?.currency || "PHP";
 
@@ -60,12 +64,8 @@ function BillDetailPage() {
 
   const togglePaid = async () => {
     if (!bill) return;
-    const isPaid = bill.status === "paid";
     setBusy(true);
-    await base44.entities.Bill.update(bill.id, {
-      status: isPaid ? "unpaid" : "paid",
-      paid_date: isPaid ? "" : toISO(new Date()),
-    });
+    await runSetStatus({ data: { id: bill.id, paid: bill.status !== "paid" } });
     await load();
     setBusy(false);
   };
@@ -160,6 +160,7 @@ function BillDetailPage() {
 
       <div className="divide-y divide-border/70 overflow-hidden rounded-[22px] border border-border/70 bg-card">
         <Row label="Due date" value={parseDate(bill.due_date) ? formatDate(bill.due_date, { year: "numeric", weekday: "short" }) : "No date"} />
+        <Row label="Repeats" value={recurrenceLabel(bill.recurrence)} />
         <Row
           label="Reminder"
           value={

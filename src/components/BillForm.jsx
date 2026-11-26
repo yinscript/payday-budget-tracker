@@ -7,8 +7,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ReceiptImage } from "@/components/ReceiptImage";
+import { CalcAmountInput } from "@/components/CalcAmountInput";
 import { toISO } from "@/lib/format";
 import { useAuth } from "@/lib/AuthContext";
+import { RECURRENCES } from "@/lib/recurrence";
 
 const REMINDER_OPTIONS = [
   { value: "0", label: "On the due date" },
@@ -21,10 +23,11 @@ const REMINDER_OPTIONS = [
 function emptyForm() {
   return {
     title: "",
-    amount: "",
+    amount: 0,
     category: "",
     due_date: toISO(new Date()),
     reminder_days: "3",
+    recurrence: "once",
     notes: "",
     receipt_uri: "",
   };
@@ -32,6 +35,7 @@ function emptyForm() {
 
 export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
   const { user } = useAuth();
+  const currency = user?.currency || "PHP";
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -44,10 +48,11 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
     if (initial) {
       setForm({
         title: initial.title || "",
-        amount: initial.amount != null ? String(initial.amount) : "",
+        amount: Number(initial.amount) || 0,
         category: initial.category || categories[0]?.name || "",
         due_date: initial.due_date || toISO(new Date()),
         reminder_days: String(initial.reminder_days ?? 3),
+        recurrence: initial.recurrence || "once",
         notes: initial.notes || "",
         receipt_uri: initial.receipt_uri || "",
       });
@@ -92,6 +97,7 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
       category: form.category,
       due_date: form.due_date,
       reminder_days: Number(form.reminder_days) || 0,
+      recurrence: form.recurrence,
       notes: form.notes.trim(),
       receipt_uri: form.receipt_uri || "",
       household_id: initial?.household_id || user?.household_id || user?.id || "",
@@ -137,21 +143,18 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
               />
             </div>
 
+            <div>
+              <Label htmlFor="bill-amount" className="text-[12px] text-muted-foreground">Amount</Label>
+              <CalcAmountInput
+                id="bill-amount"
+                value={form.amount}
+                onChange={(v) => setForm((f) => ({ ...f, amount: v }))}
+                currency={currency}
+                className="mt-1.5"
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="bill-amount" className="text-[12px] text-muted-foreground">Amount</Label>
-                <Input
-                  id="bill-amount"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={form.amount}
-                  onChange={set("amount")}
-                  placeholder="0"
-                  className="mt-1.5 h-11 rounded-xl tnum"
-                />
-              </div>
               <div>
                 <Label htmlFor="bill-due" className="text-[12px] text-muted-foreground">Due date</Label>
                 <Input
@@ -162,7 +165,28 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
                   className="mt-1.5 h-11 rounded-xl"
                 />
               </div>
+              <div>
+                <Label className="text-[12px] text-muted-foreground">Repeats</Label>
+                <Select value={form.recurrence} onValueChange={(v) => setForm((f) => ({ ...f, recurrence: v }))}>
+                  <SelectTrigger className="mt-1.5 h-11 rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {RECURRENCES.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
+
+            {form.recurrence !== "once" ? (
+              <p className="-mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                The next one is added automatically when you mark this paid.
+              </p>
+            ) : null}
 
             <div className="grid grid-cols-2 gap-3">
               <div>

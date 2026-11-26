@@ -13,10 +13,9 @@ export function AppShell({ children }) {
 
   return (
     <div className="relative min-h-dvh bg-background">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(120%_55%_at_50%_-8%,#EFE6D8_0%,rgba(239,230,216,0)_62%)]" />
-      <main className="relative mx-auto w-full max-w-[520px] px-5 pb-36 pt-7">{children}</main>
+      <main className="relative mx-auto w-full max-w-[560px] px-5 pb-36 pt-7 md:max-w-[640px] md:pt-10">{children}</main>
 
-      <nav className="fixed bottom-0 left-1/2 z-40 w-full max-w-[520px] -translate-x-1/2 border-t border-border/70 bg-background/90 backdrop-blur-xl">
+      <nav className="fixed bottom-0 left-1/2 z-40 w-full max-w-[560px] -translate-x-1/2 border-t border-border/70 bg-background/90 backdrop-blur-xl md:max-w-[640px]">
         <div className="mx-auto flex items-stretch justify-around gap-1 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
           {NAV.map(({ to, label, Icon }) => {
             const active = isActive(to);

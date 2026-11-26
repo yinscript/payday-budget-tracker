@@ -1,15 +1,17 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, BellRing, CheckCircle2 } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { useServerFn } from "@tanstack/react-start";
+import { setBillStatus } from "@/lib/server-fns";
 import { useBillsData } from "@/hooks/useBillsData";
 import { BillCard } from "@/components/BillCard";
-import { daysUntil, formatMoney, toISO } from "@/lib/format";
+import { daysUntil, formatMoney } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/reminders")({ component: RemindersPage });
 
 function RemindersPage() {
   const { bills, categories, prefs, loading, reload } = useBillsData();
+  const runSetStatus = useServerFn(setBillStatus);
 
   const sum = (list) => list.reduce((total, b) => total + (Number(b.amount) || 0), 0);
 
@@ -36,7 +38,7 @@ function RemindersPage() {
   }, [bills]);
 
   const togglePaid = async (bill) => {
-    await base44.entities.Bill.update(bill.id, { status: "paid", paid_date: toISO(new Date()) });
+    await runSetStatus({ data: { id: bill.id, paid: bill.status !== "paid" } });
     await reload();
   };
 

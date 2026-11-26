@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { toISO } from "@/lib/format";
+import { nextDueDate } from "@/lib/recurrence";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -102,4 +104,48 @@ export const leaveHousehold = createServerFn({ method: "POST" })
     }
 
     return { ok: true };
+  });
+
+// Marking a bill paid also queues the next occurrence of a repeating expense,
+// so it lands in the right upcoming list without anyone re-typing it.
+export const setBillStatus = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1), paid: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const bill = await base.entities.Bill.get(data.id);
+
+    await base.entities.Bill.update(data.id, {
+      status: data.paid ? "paid" : "unpaid",
+      paid_date: data.paid ? toISO(new Date()) : "",
+    });
+
+    let next = null;
+    if (data.paid && bill.recurrence && bill.recurrence !== "once") {
+      const nextDate = nextDueDate(bill.due_date, bill.recurrence, context.user);
+      if (nextDate) {
+        const existing = await base.entities.Bill.filter(
+          { due_date: nextDate, title: bill.title },
+          { limit: 5 },
+        );
+        const alreadyThere = (existing?.items ?? []).some(
+          (item) => (item.household_id || "") === (bill.household_id || ""),
+        );
+        if (!alreadyThere) {
+          next = await base.entities.Bill.create({
+            title: bill.title,
+            amount: bill.amount,
+            category: bill.category || "",
+            due_date: nextDate,
+            status: "unpaid",
+            reminder_days: bill.reminder_days ?? 3,
+            notes: bill.notes || "",
+            recurrence: bill.recurrence,
+            household_id: bill.household_id || "",
+          });
+        }
+      }
+    }
+
+    return { ok: true, next };
   });

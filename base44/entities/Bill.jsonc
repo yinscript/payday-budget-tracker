@@ -37,6 +37,23 @@
       "format": "date",
       "description": "Date it was marked paid"
     },
+    "recurrence": {
+      "type": "string",
+      "enum": [
+        "once",
+        "weekly",
+        "monthly",
+        "every_payday"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "green"
+      ],
+      "default": "once",
+      "description": "How often this expense repeats; the next one is created when it is marked paid"
+    },
     "receipt_uri": {
       "type": "string",
       "description": "Private storage reference to the receipt photo"
