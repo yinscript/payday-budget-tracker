@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import html2canvas from "html2canvas";
 import { Download, Loader2, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +17,8 @@ const DETAILS = [
 
 export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTitle, userName }) {
   const captureRef = useRef(null);
+  const previewRef = useRef(null);
+  const [captureWidth, setCaptureWidth] = useState(720);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [canShare, setCanShare] = useState(false);
@@ -48,6 +51,19 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultTitle]);
 
+  // Capture at the preview's own width, so the saved image wraps text exactly
+  // like the preview does.
+  useEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const width = previewRef.current?.offsetWidth;
+      if (width) setCaptureWidth(width);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
+
   const shown = items.filter((item) => {
     if (!item.due_date) return !from && !to;
     if (from && item.due_date < from) return false;
@@ -75,13 +91,28 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
   };
 
   const buildFile = async () => {
-    if (!captureRef.current) throw new Error("Nothing to capture");
+    const node = captureRef.current;
+    if (!node) throw new Error("Nothing to capture");
     if (document.fonts?.ready) await document.fonts.ready;
-    const canvas = await html2canvas(captureRef.current, {
+
+    // The capture node sits at the document origin, so the crop is the node
+    // itself and the render window is sized to it. Without this the copy is
+    // clipped to the viewport and the saved image comes out cut.
+    const width = node.offsetWidth;
+    const height = node.offsetHeight;
+    const canvas = await html2canvas(node, {
       scale: 2,
       backgroundColor: "#FFFFFF",
       useCORS: true,
       logging: false,
+      x: 0,
+      y: 0,
+      width,
+      height,
+      scrollX: 0,
+      scrollY: 0,
+      windowWidth: width + 100,
+      windowHeight: height + 100,
     });
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("No image");
@@ -135,7 +166,7 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-3">
+        <div className="mt-3" ref={previewRef}>
           {shown.length ? (
             <ExpenseBreakdownCard {...cardProps} />
           ) : (
@@ -240,12 +271,30 @@ export function BreakdownDialog({ open, onOpenChange, items, currency, defaultTi
           ) : null}
         </div>
 
-        <div aria-hidden="true" className="pointer-events-none fixed -left-[9999px] top-0 w-[720px]">
-          <div ref={captureRef}>
-            <ExpenseBreakdownCard {...cardProps} />
-          </div>
-        </div>
       </DialogContent>
+
+      {/* Rendered outside the dialog (and its centring transform) at the
+          document origin, so html2canvas captures the whole card. */}
+      {open && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: captureWidth,
+                zIndex: -1,
+                pointerEvents: "none",
+              }}
+            >
+              <div ref={captureRef}>
+                <ExpenseBreakdownCard {...cardProps} />
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </Dialog>
   );
 }
