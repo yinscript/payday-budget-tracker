@@ -1,17 +1,25 @@
+import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, Copy, Repeat } from "lucide-react";
+import { Check, Copy, Pencil, Repeat, Trash2 } from "lucide-react";
 import { formatMoney, formatDate, dueLabel, daysUntil } from "@/lib/format";
 import { paletteOf } from "@/lib/categories";
 import { isRecurring } from "@/lib/recurrence";
 import { paidOf, remainingOf, paymentState, progressOf } from "@/lib/payments";
 
-/** One compact line in a grouped bill list. */
+const ACTION_WIDTH = 46;
+
+/**
+ * One compact line in a grouped bill list. Swiping it sideways tucks edit,
+ * duplicate and delete behind the row so the list stays quiet.
+ */
 export function BillRow({
   bill,
   category,
   currency,
   onTogglePaid,
+  onEdit,
   onDuplicate,
+  onDelete,
   selectable = false,
   selected = false,
   onToggleSelect,
@@ -26,6 +34,18 @@ export function BillRow({
   const recurring = isRecurring(bill);
   const isSave = category?.kind === "save";
   const palette = paletteOf(category?.color);
+
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef(null);
+  const swallow = useRef(false);
+
+  const actions = [
+    onEdit ? { key: "edit", label: `Edit ${bill.title}`, Icon: Pencil, run: onEdit } : null,
+    onDuplicate ? { key: "copy", label: `Duplicate ${bill.title}`, Icon: Copy, run: onDuplicate } : null,
+    onDelete ? { key: "delete", label: `Delete ${bill.title}`, Icon: Trash2, run: onDelete, destructive: true } : null,
+  ].filter(Boolean);
+  const reveal = actions.length * ACTION_WIDTH;
 
   const body = (
     <>
@@ -58,16 +78,6 @@ export function BillRow({
           <p className="mt-0.5 text-[10.5px] text-muted-foreground tnum">{formatMoney(paidAmount, currency)} paid</p>
         ) : null}
       </div>
-      {onDuplicate && !selectable ? (
-        <button
-          type="button"
-          onClick={() => onDuplicate(bill)}
-          aria-label={`Duplicate ${bill.title}`}
-          className="pointer-events-auto grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground"
-        >
-          <Copy className="h-3.5 w-3.5" strokeWidth={1.9} />
-        </button>
-      ) : null}
     </>
   );
 
@@ -93,34 +103,111 @@ export function BillRow({
     );
   }
 
+  const startDrag = (e) => {
+    if (!actions.length) return;
+    drag.current = { x: e.clientX, base: offset, moved: 0 };
+    setDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const moveDrag = (e) => {
+    if (!drag.current) return;
+    const delta = e.clientX - drag.current.x;
+    if (Math.abs(delta) > drag.current.moved) drag.current.moved = Math.abs(delta);
+    setOffset(Math.max(-reveal, Math.min(0, drag.current.base + delta)));
+  };
+
+  const endDrag = () => {
+    if (!drag.current) return;
+    const moved = drag.current.moved;
+    drag.current = null;
+    setDragging(false);
+    setOffset((value) => (value < -reveal / 2 ? -reveal : 0));
+    if (moved > 8) {
+      // The drag must not also open the bill.
+      swallow.current = true;
+      window.setTimeout(() => {
+        swallow.current = false;
+      }, 400);
+    }
+  };
+
   return (
-    <li className="relative">
-      <Link
-        to="/bills/$billId"
-        params={{ billId: bill.id }}
-        className="absolute inset-0 z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        aria-label={`Open ${bill.title}`}
-      />
-      <div className="pointer-events-none relative z-[1] flex items-center gap-2.5 px-3.5 py-2.5">
-        <button
-          type="button"
-          onClick={() => onTogglePaid?.(bill)}
-          aria-label={paid ? `Mark ${bill.title} as unpaid` : `Mark ${bill.title} as ${isSave ? "saved" : "paid"}`}
-          className={`pointer-events-auto grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border transition-all ${
-            paid
-              ? "border-primary bg-primary text-primary-foreground"
-              : partial
-                ? "border-primary bg-background hover:bg-primary/10"
-                : "border-border bg-background hover:border-primary/60"
-          }`}
-        >
-          {paid ? (
-            <Check className="h-3 w-3" strokeWidth={3} />
-          ) : partial ? (
-            <span className="h-[8px] w-[8px] rounded-full bg-primary" />
-          ) : null}
-        </button>
-        {body}
+    <li className="relative overflow-hidden">
+      {actions.length ? (
+        <div className="absolute inset-y-0 right-0 flex">
+          {actions.map(({ key, label, Icon, run, destructive }) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={label}
+              onClick={() => {
+                setOffset(0);
+                run(bill);
+              }}
+              style={{ width: ACTION_WIDTH }}
+              className={`grid place-items-center transition-colors ${
+                destructive
+                  ? "bg-destructive text-destructive-foreground"
+                  : "bg-secondary text-foreground hover:bg-secondary/70"
+              }`}
+            >
+              <Icon className="h-[15px] w-[15px]" strokeWidth={1.9} />
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={(e) => {
+          if (!swallow.current) return;
+          e.preventDefault();
+          e.stopPropagation();
+          swallow.current = false;
+        }}
+        style={{ transform: `translate3d(${offset}px, 0, 0)` }}
+        className={`relative touch-pan-y select-none bg-card ${dragging ? "" : "transition-transform duration-200"}`}
+      >
+        <Link
+          to="/bills/$billId"
+          params={{ billId: bill.id }}
+          draggable={false}
+          className="absolute inset-0 z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-label={`Open ${bill.title}`}
+        />
+        <div className="pointer-events-none relative z-[1] flex items-center gap-2.5 px-3.5 py-2.5">
+          <button
+            type="button"
+            onClick={() => onTogglePaid?.(bill)}
+            aria-label={paid ? `Mark ${bill.title} as unpaid` : `Mark ${bill.title} as ${isSave ? "saved" : "paid"}`}
+            className={`pointer-events-auto grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border transition-all ${
+              paid
+                ? "border-primary bg-primary text-primary-foreground"
+                : partial
+                  ? "border-primary bg-background hover:bg-primary/10"
+                  : "border-border bg-background hover:border-primary/60"
+            }`}
+          >
+            {paid ? (
+              <Check className="h-3 w-3" strokeWidth={3} />
+            ) : partial ? (
+              <span className="h-[8px] w-[8px] rounded-full bg-primary" />
+            ) : null}
+          </button>
+          {body}
+        </div>
+        {offset !== 0 ? (
+          <button
+            type="button"
+            aria-label="Close bill actions"
+            onClick={() => setOffset(0)}
+            className="absolute inset-0 z-[2] cursor-default"
+          />
+        ) : null}
       </div>
     </li>
   );

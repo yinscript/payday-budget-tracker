@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronDown, Plus, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
+import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { markBillsPaid, setBillStatus } from "@/lib/server-fns";
 import { useBillsData } from "@/hooks/useBillsData";
@@ -24,6 +25,16 @@ import { PayListBar } from "@/components/PayListBar";
 import { PayListSummary } from "@/components/PayListSummary";
 import { PayListDialog } from "@/components/PayListDialog";
 import { setActiveListId, useActiveListId } from "@/lib/activeList";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authed/")({ component: BillsPage });
 
@@ -46,6 +57,8 @@ function BillsPage() {
   const [marking, setMarking] = useState(false);
   const [listDialogOpen, setListDialogOpen] = useState(false);
   const [duplicating, setDuplicating] = useState(null);
+  const [editingBill, setEditingBill] = useState(null);
+  const [deletingBill, setDeletingBill] = useState(null);
 
   const period = useMemo(() => getPeriod(prefs), [prefs]);
   // A list is its own scope: its bills and its own totals.
@@ -91,6 +104,14 @@ function BillsPage() {
 
   const togglePaid = async (bill) => {
     await runSetStatus({ data: { id: bill.id, paid: bill.status !== "paid" } });
+    await reload();
+  };
+
+  const removeBill = async () => {
+    if (!deletingBill) return;
+    await base44.entities.Bill.delete(deletingBill.id);
+    setDeletingBill(null);
+    toast.success("Bill deleted");
     await reload();
   };
 
@@ -296,7 +317,9 @@ function BillsPage() {
                   categories={categories}
                   currency={prefs.currency}
                   onTogglePaid={togglePaid}
+                  onEdit={(bill) => setEditingBill(bill)}
                   onDuplicate={(bill) => setDuplicating(bill)}
+                  onDelete={(bill) => setDeletingBill(bill)}
                   selectable={selectMode}
                   selected={selected}
                   onToggleSelect={toggleSelect}
@@ -332,7 +355,9 @@ function BillsPage() {
                         category={categories.find((cat) => cat.name === bill.category)}
                         currency={prefs.currency}
                         onTogglePaid={togglePaid}
+                        onEdit={(bill) => setEditingBill(bill)}
                         onDuplicate={(bill) => setDuplicating(bill)}
+                        onDelete={(bill) => setDeletingBill(bill)}
                       />
                     ))}
                   </ul>
@@ -392,6 +417,17 @@ function BillsPage() {
         onSaved={reload}
       />
 
+      <BillForm
+        open={Boolean(editingBill)}
+        onOpenChange={(value) => {
+          if (!value) setEditingBill(null);
+        }}
+        initial={editingBill}
+        categories={categories}
+        lists={lists}
+        onSaved={reload}
+      />
+
       <PayListDialog
         open={listDialogOpen}
         onOpenChange={setListDialogOpen}
@@ -399,6 +435,31 @@ function BillsPage() {
         adoptUnfiled={!lists.length}
         onSaved={reload}
       />
+
+      <AlertDialog
+        open={Boolean(deletingBill)}
+        onOpenChange={(value) => {
+          if (!value) setDeletingBill(null);
+        }}
+      >
+        <AlertDialogContent className="rounded-[22px] sm:max-w-[400px]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-heading text-[20px] font-normal">Delete this bill?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[13px]">
+              “{deletingBill?.title}”, its payments and its receipt will be removed. This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={removeBill}
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <BreakdownDialog
         open={shareOpen}

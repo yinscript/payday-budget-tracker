@@ -7,7 +7,9 @@ export function BillGroups({
   categories,
   currency,
   onTogglePaid,
+  onEdit,
   onDuplicate,
+  onDelete,
   selectable,
   selected,
   onToggleSelect,
@@ -32,7 +34,9 @@ export function BillGroups({
                 category={categories.find((cat) => cat.name === bill.category)}
                 currency={currency}
                 onTogglePaid={onTogglePaid}
+                onEdit={onEdit}
                 onDuplicate={onDuplicate}
+                onDelete={onDelete}
                 selectable={selectable}
                 selected={selected.includes(bill.id)}
                 onToggleSelect={onToggleSelect}
