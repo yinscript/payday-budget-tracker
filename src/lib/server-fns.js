@@ -130,6 +130,7 @@ async function queueNextOccurrence(base, bill, user) {
     notes: bill.notes || "",
     recurrence: bill.recurrence,
     household_id: bill.household_id || "",
+    list_id: bill.list_id || "",
   });
 }
 

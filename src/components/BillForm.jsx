@@ -36,10 +36,11 @@ function emptyForm() {
     recurrence: "once",
     notes: "",
     receipt_uri: "",
+    list_id: "",
   };
 }
 
-export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
+export function BillForm({ open, onOpenChange, initial, copyOf, categories, lists = [], listId, onSaved }) {
   const { user } = useAuth();
   const currency = user?.currency || "PHP";
   const [form, setForm] = useState(emptyForm);
@@ -51,21 +52,24 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
   useEffect(() => {
     if (!open) return;
     setError("");
-    if (initial) {
+    const source = initial || copyOf;
+    if (source) {
       setForm({
-        title: initial.title || "",
-        amount: Number(initial.amount) || 0,
-        category: initial.category || categories[0]?.name || "",
-        due_date: initial.due_date || endOfMonthISO(),
-        reminder_days: String(initial.reminder_days ?? 3),
-        recurrence: initial.recurrence || "once",
-        notes: initial.notes || "",
-        receipt_uri: initial.receipt_uri || "",
+        title: source.title || "",
+        amount: Number(source.amount) || 0,
+        category: source.category || categories[0]?.name || "",
+        due_date: source.due_date || endOfMonthISO(),
+        reminder_days: String(source.reminder_days ?? 3),
+        recurrence: source.recurrence || "once",
+        notes: source.notes || "",
+        // A copy starts without the original's receipt or payments.
+        receipt_uri: copyOf ? "" : source.receipt_uri || "",
+        list_id: source.list_id || listId || "",
       });
     } else {
-      setForm({ ...emptyForm(), category: categories[0]?.name || "" });
+      setForm({ ...emptyForm(), category: categories[0]?.name || "", list_id: listId || lists[0]?.id || "" });
     }
-  }, [open, initial, categories]);
+  }, [open, initial, copyOf, categories, listId]);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target?.value ?? e }));
 
@@ -106,7 +110,8 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
       recurrence: form.recurrence,
       notes: form.notes.trim(),
       receipt_uri: form.receipt_uri || "",
-      household_id: initial?.household_id || user?.household_id || user?.id || "",
+      household_id: initial?.household_id || copyOf?.household_id || user?.household_id || user?.id || "",
+      list_id: form.list_id || "",
     };
 
     // A bill that already has payments keeps a status that matches what is left.
@@ -117,12 +122,10 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
     }
 
     try {
-      if (initial?.id) {
-        await base44.entities.Bill.update(initial.id, payload);
-      } else {
-        await base44.entities.Bill.create({ ...payload, status: "unpaid" });
-      }
-      await onSaved?.();
+      const saved = initial?.id
+        ? await base44.entities.Bill.update(initial.id, payload)
+        : await base44.entities.Bill.create({ ...payload, status: "unpaid" });
+      await onSaved?.(saved);
       onOpenChange(false);
     } catch {
       setError("Couldn't save this bill. Try again.");
@@ -137,10 +140,14 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
         <form onSubmit={submit} className="p-5">
           <DialogHeader className="mb-4 text-left">
             <DialogTitle className="font-heading text-[22px] font-normal tracking-[-0.01em]">
-              {initial ? "Edit bill" : "New bill"}
+              {copyOf ? "Duplicate bill" : initial ? "Edit bill" : "New bill"}
             </DialogTitle>
             <DialogDescription className="text-[12.5px] text-muted-foreground">
-              {initial ? "Update the details of this bill." : "Add a bill or an amount you want to set aside."}
+              {copyOf
+                ? "A copy of this bill, ready for another payday."
+                : initial
+                  ? "Update the details of this bill."
+                  : "Add a bill or an amount you want to set aside."}
             </DialogDescription>
           </DialogHeader>
 
@@ -237,6 +244,28 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
               </div>
             </div>
 
+            {lists.length ? (
+              <div>
+                <Label className="text-[12px] text-muted-foreground">List</Label>
+                <Select
+                  value={form.list_id || "none"}
+                  onValueChange={(v) => setForm((f) => ({ ...f, list_id: v === "none" ? "" : v }))}
+                >
+                  <SelectTrigger className="mt-1.5 h-11 rounded-xl">
+                    <SelectValue placeholder="No list" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No list</SelectItem>
+                    {lists.map((list) => (
+                      <SelectItem key={list.id} value={list.id}>
+                        {list.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+
             <div>
               <Label className="text-[12px] text-muted-foreground">Receipt</Label>
               <input
@@ -293,7 +322,7 @@ export function BillForm({ open, onOpenChange, initial, categories, onSaved }) {
             className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-[13.5px] font-medium text-primary-foreground transition-opacity disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {initial ? "Save changes" : "Add bill"}
+            {copyOf ? "Add copy" : initial ? "Save changes" : "Add bill"}
           </button>
         </form>
       </DialogContent>

@@ -32,6 +32,7 @@ export function useBillsData() {
   const [bills, setBills] = useState([]);
   const [categories, setCategories] = useState([]);
   const [incomes, setIncomes] = useState([]);
+  const [lists, setLists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -50,15 +51,17 @@ export function useBillsData() {
   const scope = user?.household_id || user?.id || null;
 
   const load = useCallback(async () => {
-    const [billPage, cats, incomePage] = await Promise.all([
+    const [billPage, cats, incomePage, listPage] = await Promise.all([
       base44.entities.Bill.list({ sort: "due_date", limit: 300 }),
       loadCategories(scope),
       base44.entities.PaydayIncome.list({ sort: "-period_start", limit: 60 }),
+      base44.entities.PayList.list({ sort: "pay_date", limit: 100 }),
     ]);
 
     setBills(billPage?.items ?? []);
     setCategories(cats);
     setIncomes(incomePage?.items ?? []);
+    setLists(listPage?.items ?? []);
     setError("");
   }, [scope]);
 
@@ -82,5 +85,5 @@ export function useBillsData() {
     };
   }, [isLoadingAuth, user?.id, scope, load]);
 
-  return { bills, categories, incomes, prefs, loading, error, reload: load };
+  return { bills, categories, incomes, lists, prefs, loading, error, reload: load };
 }

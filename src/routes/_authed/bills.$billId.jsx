@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Loader2, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, Loader2, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { base44 } from "@/api/base44Client";
@@ -47,6 +47,7 @@ function BillDetailPage() {
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -157,6 +158,14 @@ function BillDetailPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setDuplicating(true)}
+            aria-label="Duplicate bill"
+            className="grid h-10 w-10 place-items-center rounded-full border border-border/80 bg-card text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Copy className="h-4 w-4" strokeWidth={1.8} />
+          </button>
+          <button
+            type="button"
             onClick={() => setEditing(true)}
             aria-label="Edit bill"
             className="grid h-10 w-10 place-items-center rounded-full border border-border/80 bg-card text-muted-foreground transition-colors hover:text-foreground"
@@ -265,6 +274,18 @@ function BillDetailPage() {
         initial={bill}
         categories={categories}
         onSaved={load}
+      />
+
+      <BillForm
+        open={duplicating}
+        onOpenChange={setDuplicating}
+        copyOf={bill}
+        categories={categories}
+        onSaved={(saved) => {
+          if (!saved?.id) return;
+          toast.success("Copy added");
+          navigate({ to: "/bills/$billId", params: { billId: saved.id } });
+        }}
       />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

@@ -2,7 +2,16 @@ import { formatMoney } from "@/lib/format";
 import { BillRow } from "@/components/BillRow";
 
 /** Compact groups of unpaid bills, each with a small header and subtotal. */
-export function BillGroups({ groups, categories, currency, onTogglePaid, selectable, selected, onToggleSelect }) {
+export function BillGroups({
+  groups,
+  categories,
+  currency,
+  onTogglePaid,
+  onDuplicate,
+  selectable,
+  selected,
+  onToggleSelect,
+}) {
   return (
     <div className="space-y-2.5">
       {groups.map((group) => (
@@ -23,6 +32,7 @@ export function BillGroups({ groups, categories, currency, onTogglePaid, selecta
                 category={categories.find((cat) => cat.name === bill.category)}
                 currency={currency}
                 onTogglePaid={onTogglePaid}
+                onDuplicate={onDuplicate}
                 selectable={selectable}
                 selected={selected.includes(bill.id)}
                 onToggleSelect={onToggleSelect}

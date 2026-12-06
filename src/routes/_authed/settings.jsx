@@ -13,12 +13,13 @@ import { SalaryCard } from "@/components/SalaryCard";
 import { PaydayIncomeCard } from "@/components/PaydayIncomeCard";
 import { HouseholdCard } from "@/components/HouseholdCard";
 import { CategoryEditor } from "@/components/CategoryEditor";
+import { PayListsCard } from "@/components/PayListsCard";
 
 export const Route = createFileRoute("/_authed/settings")({ component: SettingsPage });
 
 function SettingsPage() {
   const { user, refresh, logout } = useAuth();
-  const { categories, incomes, prefs, reload } = useBillsData();
+  const { categories, incomes, lists, prefs, reload } = useBillsData();
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [newName, setNewName] = useState("");
   const [newKind, setNewKind] = useState("pay");
@@ -125,6 +126,8 @@ function SettingsPage() {
       <SalaryCard salary={prefs.salary} currency={prefs.currency} onSaved={reload} />
 
       <HouseholdCard onChanged={reload} />
+
+      <PayListsCard lists={lists} onChanged={reload} />
 
       <section>
         <h2 className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Categories</h2>

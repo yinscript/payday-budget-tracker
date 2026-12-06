@@ -103,6 +103,10 @@
     "household_id": {
       "type": "string",
       "description": "Household this bill is shared with"
+    },
+    "list_id": {
+      "type": "string",
+      "description": "Payday list this bill belongs to"
     }
   },
   "required": [

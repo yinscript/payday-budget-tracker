@@ -20,12 +20,17 @@ import { BillRow } from "@/components/BillRow";
 import { BulkBar } from "@/components/BulkBar";
 import { BillForm } from "@/components/BillForm";
 import { BreakdownDialog } from "@/components/BreakdownDialog";
+import { PayListBar } from "@/components/PayListBar";
+import { PayListSummary } from "@/components/PayListSummary";
+import { PayListDialog } from "@/components/PayListDialog";
+import { setActiveListId, useActiveListId } from "@/lib/activeList";
 
 export const Route = createFileRoute("/_authed/")({ component: BillsPage });
 
 function BillsPage() {
   const { user } = useAuth();
-  const { bills, categories, incomes, prefs, loading, error, reload } = useBillsData();
+  const { bills, categories, incomes, lists, prefs, loading, error, reload } = useBillsData();
+  const activeListId = useActiveListId();
   const runSetStatus = useServerFn(setBillStatus);
   const runMarkPaid = useServerFn(markBillsPaid);
 
@@ -39,8 +44,13 @@ function BillsPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [showPaid, setShowPaid] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [listDialogOpen, setListDialogOpen] = useState(false);
+  const [duplicating, setDuplicating] = useState(null);
 
   const period = useMemo(() => getPeriod(prefs), [prefs]);
+  // A list is its own scope: its bills and its own totals.
+  const activeList = lists.find((list) => list.id === activeListId) || null;
+  const scopedListId = activeList?.id || null;
   const monthName = new Date().toLocaleDateString("en-US", { month: "long" });
   const firstName = (user?.full_name || "").split(" ")[0];
 
@@ -55,7 +65,12 @@ function BillsPage() {
     [bills, period],
   );
 
-  const inScope = scope === "period" ? periodBills : bills;
+  const listBills = useMemo(
+    () => (scopedListId ? bills.filter((bill) => bill.list_id === scopedListId) : bills),
+    [bills, scopedListId],
+  );
+
+  const inScope = scopedListId ? listBills : scope === "period" ? periodBills : bills;
   const inCategory = activeCat === "all" ? inScope : inScope.filter((b) => b.category === activeCat);
   const unpaid = inCategory.filter((b) => b.status !== "paid" && matchesWhen(b, when));
   const paidBills = inCategory.filter((b) => b.status === "paid");
@@ -135,12 +150,23 @@ function BillsPage() {
         </Link>
       </header>
 
-      <PaydayCard
-        allowance={allowance}
-        currency={prefs.currency}
-        periodLabel={period.label}
-        paid={paidThisPeriod}
+      <PayListBar
+        lists={lists}
+        activeId={scopedListId}
+        onSelect={(id) => setActiveListId(id)}
+        onNew={() => setListDialogOpen(true)}
       />
+
+      {activeList ? (
+        <PayListSummary list={activeList} bills={listBills} currency={prefs.currency} />
+      ) : (
+        <PaydayCard
+          allowance={allowance}
+          currency={prefs.currency}
+          periodLabel={period.label}
+          paid={paidThisPeriod}
+        />
+      )}
 
       {error ? (
         <div className="flex items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 text-[12px] text-muted-foreground">
@@ -153,24 +179,26 @@ function BillsPage() {
 
       <section>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-heading text-[18px] tracking-[-0.01em]">Bills</h2>
-          <div className="flex rounded-full border border-border/80 bg-card p-0.5">
-            {[
-              { value: "period", label: "This payday" },
-              { value: "all", label: "All" },
-            ].map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setScope(opt.value)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  scope === opt.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <h2 className="font-heading text-[18px] tracking-[-0.01em]">{activeList ? activeList.name : "Bills"}</h2>
+          {scopedListId ? null : (
+            <div className="flex rounded-full border border-border/80 bg-card p-0.5">
+              {[
+                { value: "period", label: "This payday" },
+                { value: "all", label: "All" },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setScope(opt.value)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    scope === opt.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="mt-2.5 flex items-center gap-1.5">
@@ -241,9 +269,11 @@ function BillsPage() {
           </div>
         ) : scopeEmpty ? (
           <div className="mt-2.5 rounded-[14px] border border-dashed border-border bg-card/50 px-6 py-9 text-center">
-            <p className="font-heading text-[16px]">Nothing here yet</p>
+            <p className="font-heading text-[16px]">{scopedListId ? "This list is empty" : "Nothing here yet"}</p>
             <p className="mx-auto mt-1 max-w-[240px] text-[12px] leading-relaxed text-muted-foreground">
-              Add your first bill for this payday and it will show up right here.
+              {scopedListId
+                ? "Add the bills you'll pay from this payroll and they'll stay in this list."
+                : "Add your first bill for this payday and it will show up right here."}
             </p>
             <button
               type="button"
@@ -266,6 +296,7 @@ function BillsPage() {
                   categories={categories}
                   currency={prefs.currency}
                   onTogglePaid={togglePaid}
+                  onDuplicate={(bill) => setDuplicating(bill)}
                   selectable={selectMode}
                   selected={selected}
                   onToggleSelect={toggleSelect}
@@ -301,6 +332,7 @@ function BillsPage() {
                         category={categories.find((cat) => cat.name === bill.category)}
                         currency={prefs.currency}
                         onTogglePaid={togglePaid}
+                        onDuplicate={(bill) => setDuplicating(bill)}
                       />
                     ))}
                   </ul>
@@ -338,7 +370,35 @@ function BillsPage() {
         </div>
       )}
 
-      <BillForm open={formOpen} onOpenChange={setFormOpen} initial={null} categories={categories} onSaved={reload} />
+      <BillForm
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        initial={null}
+        categories={categories}
+        lists={lists}
+        listId={scopedListId}
+        onSaved={reload}
+      />
+
+      <BillForm
+        open={Boolean(duplicating)}
+        onOpenChange={(value) => {
+          if (!value) setDuplicating(null);
+        }}
+        copyOf={duplicating}
+        categories={categories}
+        lists={lists}
+        listId={scopedListId}
+        onSaved={reload}
+      />
+
+      <PayListDialog
+        open={listDialogOpen}
+        onOpenChange={setListDialogOpen}
+        list={null}
+        adoptUnfiled={!lists.length}
+        onSaved={reload}
+      />
 
       <BreakdownDialog
         open={shareOpen}

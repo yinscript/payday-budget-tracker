@@ -1,0 +1,72 @@
+{
+  "type": "object",
+  "name": "PayList",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of this payday list, e.g. Nov 30 payroll"
+    },
+    "pay_date": {
+      "type": "string",
+      "format": "date",
+      "description": "The payday this list is for (YYYY-MM-DD)"
+    },
+    "household_id": {
+      "type": "string",
+      "description": "Household this list is shared with"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.household_id": "{{user.data.household_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

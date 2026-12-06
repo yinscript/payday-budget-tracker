@@ -1,12 +1,21 @@
 import { Link } from "@tanstack/react-router";
-import { Check, Repeat } from "lucide-react";
+import { Check, Copy, Repeat } from "lucide-react";
 import { formatMoney, formatDate, dueLabel, daysUntil } from "@/lib/format";
 import { paletteOf } from "@/lib/categories";
 import { isRecurring } from "@/lib/recurrence";
 import { paidOf, remainingOf, paymentState, progressOf } from "@/lib/payments";
 
 /** One compact line in a grouped bill list. */
-export function BillRow({ bill, category, currency, onTogglePaid, selectable = false, selected = false, onToggleSelect }) {
+export function BillRow({
+  bill,
+  category,
+  currency,
+  onTogglePaid,
+  onDuplicate,
+  selectable = false,
+  selected = false,
+  onToggleSelect,
+}) {
   const state = paymentState(bill);
   const paid = state === "paid";
   const partial = state === "partial";
@@ -49,6 +58,16 @@ export function BillRow({ bill, category, currency, onTogglePaid, selectable = f
           <p className="mt-0.5 text-[10.5px] text-muted-foreground tnum">{formatMoney(paidAmount, currency)} paid</p>
         ) : null}
       </div>
+      {onDuplicate && !selectable ? (
+        <button
+          type="button"
+          onClick={() => onDuplicate(bill)}
+          aria-label={`Duplicate ${bill.title}`}
+          className="pointer-events-auto grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground"
+        >
+          <Copy className="h-3.5 w-3.5" strokeWidth={1.9} />
+        </button>
+      ) : null}
     </>
   );
 
