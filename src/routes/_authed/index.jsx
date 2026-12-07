@@ -107,11 +107,20 @@ function BillsPage() {
     await reload();
   };
 
+  // Inside a list, removing a bill only takes it out of that list; the bill
+  // itself (and anything in the other lists) is left alone.
+  const removeFromListOnly = Boolean(scopedListId && deletingBill?.list_id === scopedListId);
+
   const removeBill = async () => {
     if (!deletingBill) return;
-    await base44.entities.Bill.delete(deletingBill.id);
+    if (removeFromListOnly) {
+      await base44.entities.Bill.update(deletingBill.id, { list_id: "" });
+      toast.success("Removed from this list");
+    } else {
+      await base44.entities.Bill.delete(deletingBill.id);
+      toast.success("Bill deleted");
+    }
     setDeletingBill(null);
-    toast.success("Bill deleted");
     await reload();
   };
 
@@ -444,9 +453,13 @@ function BillsPage() {
       >
         <AlertDialogContent className="rounded-[22px] sm:max-w-[400px]">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-heading text-[20px] font-normal">Delete this bill?</AlertDialogTitle>
+            <AlertDialogTitle className="font-heading text-[20px] font-normal">
+              {removeFromListOnly ? "Remove from this list?" : "Delete this bill?"}
+            </AlertDialogTitle>
             <AlertDialogDescription className="text-[13px]">
-              “{deletingBill?.title}”, its payments and its receipt will be removed. This can't be undone.
+              {removeFromListOnly
+                ? `“${deletingBill?.title}” leaves ${activeList?.name || "this list"} and stays in All bills. Nothing in your other lists changes.`
+                : `“${deletingBill?.title}” is removed from every list, with its payments and receipt. This can't be undone.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -455,7 +468,7 @@ function BillsPage() {
               onClick={removeBill}
               className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              {removeFromListOnly ? "Remove" : "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

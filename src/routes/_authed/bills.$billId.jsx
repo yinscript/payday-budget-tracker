@@ -293,7 +293,7 @@ function BillDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="font-heading text-[20px] font-normal">Delete this bill?</AlertDialogTitle>
             <AlertDialogDescription className="text-[13px]">
-              “{bill.title}”, its payments and its receipt will be removed. This can't be undone.
+              “{bill.title}” is removed from every list, with its payments and receipt. This can't be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
