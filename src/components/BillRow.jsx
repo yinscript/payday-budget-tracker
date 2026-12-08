@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, Copy, Pencil, Repeat, Trash2 } from "lucide-react";
+import { Check, Copy, FolderInput, Pencil, Repeat, Trash2 } from "lucide-react";
 import { formatMoney, formatDate, dueLabel, daysUntil } from "@/lib/format";
 import { paletteOf } from "@/lib/categories";
 import { isRecurring } from "@/lib/recurrence";
@@ -18,6 +18,7 @@ export function BillRow({
   currency,
   onTogglePaid,
   onEdit,
+  onMove,
   onDuplicate,
   onDelete,
   selectable = false,
@@ -42,6 +43,7 @@ export function BillRow({
 
   const actions = [
     onEdit ? { key: "edit", label: `Edit ${bill.title}`, Icon: Pencil, run: onEdit } : null,
+    onMove ? { key: "move", label: `Move ${bill.title} to another list`, Icon: FolderInput, run: onMove } : null,
     onDuplicate ? { key: "copy", label: `Duplicate ${bill.title}`, Icon: Copy, run: onDuplicate } : null,
     onDelete ? { key: "delete", label: `Delete ${bill.title}`, Icon: Trash2, run: onDelete, destructive: true } : null,
   ].filter(Boolean);

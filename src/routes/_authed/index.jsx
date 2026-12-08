@@ -24,6 +24,7 @@ import { BreakdownDialog } from "@/components/BreakdownDialog";
 import { PayListBar } from "@/components/PayListBar";
 import { PayListSummary } from "@/components/PayListSummary";
 import { PayListDialog } from "@/components/PayListDialog";
+import { MoveToListDialog } from "@/components/MoveToListDialog";
 import { setActiveListId, useActiveListId } from "@/lib/activeList";
 import { snapshot, undoable } from "@/lib/undo";
 import {
@@ -61,6 +62,7 @@ function BillsPage() {
   const [duplicating, setDuplicating] = useState(null);
   const [editingBill, setEditingBill] = useState(null);
   const [deletingBill, setDeletingBill] = useState(null);
+  const [movingBill, setMovingBill] = useState(null);
 
   const period = useMemo(() => getPeriod(prefs), [prefs]);
   // Archived lists keep their bills but step out of the way on the dashboard.
@@ -182,6 +184,9 @@ function BillsPage() {
   const openNew = () => {
     setFormOpen(true);
   };
+
+  // Moving only makes sense once there's another list to move into.
+  const onMoveBill = activeLists.length ? (bill) => setMovingBill(bill) : undefined;
 
   const scopeEmpty = !loading && inScope.length === 0;
   const filteredEmpty = !loading && !scopeEmpty && groups.length === 0 && paidBills.length === 0;
@@ -357,6 +362,7 @@ function BillsPage() {
                   currency={prefs.currency}
                   onTogglePaid={togglePaid}
                   onEdit={(bill) => setEditingBill(bill)}
+                  onMove={onMoveBill}
                   onDuplicate={(bill) => setDuplicating(bill)}
                   onDelete={(bill) => setDeletingBill(bill)}
                   selectable={selectMode}
@@ -404,6 +410,7 @@ function BillsPage() {
                         currency={prefs.currency}
                         onTogglePaid={togglePaid}
                         onEdit={(bill) => setEditingBill(bill)}
+                        onMove={onMoveBill}
                         onDuplicate={(bill) => setDuplicating(bill)}
                         onDelete={(bill) => setDeletingBill(bill)}
                       />
@@ -491,6 +498,16 @@ function BillsPage() {
         }}
         list={editingList}
         onSaved={reload}
+      />
+
+      <MoveToListDialog
+        open={Boolean(movingBill)}
+        onOpenChange={(value) => {
+          if (!value) setMovingBill(null);
+        }}
+        bill={movingBill}
+        lists={activeLists}
+        onMoved={reload}
       />
 
       <AlertDialog

@@ -8,6 +8,7 @@ export function BillGroups({
   currency,
   onTogglePaid,
   onEdit,
+  onMove,
   onDuplicate,
   onDelete,
   selectable,
@@ -35,6 +36,7 @@ export function BillGroups({
                 currency={currency}
                 onTogglePaid={onTogglePaid}
                 onEdit={onEdit}
+                onMove={onMove}
                 onDuplicate={onDuplicate}
                 onDelete={onDelete}
                 selectable={selectable}
