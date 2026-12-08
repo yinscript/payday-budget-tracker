@@ -1,8 +1,9 @@
+import { Pencil } from "lucide-react";
 import { formatDate, formatMoney } from "@/lib/format";
 import { remainingOf } from "@/lib/payments";
 
 /** The active list's own totals, in place of the payday budget card. */
-export function PayListSummary({ list, bills, currency }) {
+export function PayListSummary({ list, bills, currency, onEdit }) {
   const open = bills.filter((bill) => bill.status !== "paid");
   const settledBills = bills.filter((bill) => bill.status === "paid");
   const due = open.reduce((total, bill) => total + remainingOf(bill), 0);
@@ -20,15 +21,26 @@ export function PayListSummary({ list, bills, currency }) {
             {open.length} unpaid · {formatMoney(settled, currency)} settled
           </p>
         </div>
-        <p className="shrink-0 pb-0.5 text-right text-[11px] leading-tight text-muted-foreground">
-          {list?.name}
+        <div className="shrink-0 pb-0.5 text-right">
+          <div className="flex items-center justify-end gap-1">
+            <p className="max-w-[150px] truncate text-[11px] leading-tight text-muted-foreground">{list?.name}</p>
+            {onEdit ? (
+              <button
+                type="button"
+                onClick={onEdit}
+                aria-label="Edit this list"
+                className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                <Pencil className="h-3 w-3" strokeWidth={1.9} />
+              </button>
+            ) : null}
+          </div>
           {list?.pay_date ? (
-            <>
-              <br />
+            <p className="text-[11px] leading-tight text-muted-foreground">
               {formatDate(list.pay_date, { weekday: "short" })}
-            </>
+            </p>
           ) : null}
-        </p>
+        </div>
       </div>
     </section>
   );

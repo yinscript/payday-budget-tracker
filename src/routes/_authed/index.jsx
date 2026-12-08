@@ -56,6 +56,7 @@ function BillsPage() {
   const [showPaid, setShowPaid] = useState(false);
   const [marking, setMarking] = useState(false);
   const [listDialogOpen, setListDialogOpen] = useState(false);
+  const [editingList, setEditingList] = useState(null);
   const [duplicating, setDuplicating] = useState(null);
   const [editingBill, setEditingBill] = useState(null);
   const [deletingBill, setDeletingBill] = useState(null);
@@ -188,7 +189,12 @@ function BillsPage() {
       />
 
       {activeList ? (
-        <PayListSummary list={activeList} bills={listBills} currency={prefs.currency} />
+        <PayListSummary
+          list={activeList}
+          bills={listBills}
+          currency={prefs.currency}
+          onEdit={() => setEditingList(activeList)}
+        />
       ) : (
         <PaydayCard
           allowance={allowance}
@@ -442,6 +448,15 @@ function BillsPage() {
         onOpenChange={setListDialogOpen}
         list={null}
         adoptUnfiled={!lists.length}
+        onSaved={reload}
+      />
+
+      <PayListDialog
+        open={Boolean(editingList)}
+        onOpenChange={(value) => {
+          if (!value) setEditingList(null);
+        }}
+        list={editingList}
         onSaved={reload}
       />
 
