@@ -25,6 +25,7 @@ import { PayListBar } from "@/components/PayListBar";
 import { PayListSummary } from "@/components/PayListSummary";
 import { PayListDialog } from "@/components/PayListDialog";
 import { setActiveListId, useActiveListId } from "@/lib/activeList";
+import { snapshot, undoable } from "@/lib/undo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -114,15 +115,36 @@ function BillsPage() {
 
   const removeBill = async () => {
     if (!deletingBill) return;
-    if (removeFromListOnly) {
-      await base44.entities.Bill.update(deletingBill.id, { list_id: "" });
-      toast.success("Removed from this list");
-    } else {
-      await base44.entities.Bill.delete(deletingBill.id);
-      toast.success("Bill deleted");
-    }
+    const target = deletingBill;
     setDeletingBill(null);
+
+    if (removeFromListOnly) {
+      await base44.entities.Bill.update(target.id, { list_id: "" });
+      await reload();
+      undoable("Removed from this list", async () => {
+        await base44.entities.Bill.update(target.id, { list_id: target.list_id });
+        await reload();
+      });
+      return;
+    }
+
+    await base44.entities.Bill.delete(target.id);
     await reload();
+    undoable("Bill deleted", async () => {
+      await base44.entities.Bill.create(snapshot(target));
+      await reload();
+    });
+  };
+
+  // Saving an edit keeps the old version around so the change can be undone.
+  const onBillEdited = async () => {
+    const previous = editingBill;
+    await reload();
+    if (!previous?.id) return;
+    undoable("Bill updated", async () => {
+      await base44.entities.Bill.update(previous.id, snapshot(previous));
+      await reload();
+    });
   };
 
   const toggleSelect = (bill) => {
@@ -440,7 +462,7 @@ function BillsPage() {
         initial={editingBill}
         categories={categories}
         lists={lists}
-        onSaved={reload}
+        onSaved={onBillEdited}
       />
 
       <PayListDialog
@@ -474,7 +496,7 @@ function BillsPage() {
             <AlertDialogDescription className="text-[13px]">
               {removeFromListOnly
                 ? `“${deletingBill?.title}” leaves ${activeList?.name || "this list"} and stays in All bills. Nothing in your other lists changes.`
-                : `“${deletingBill?.title}” is removed from every list, with its payments and receipt. This can't be undone.`}
+                : `“${deletingBill?.title}” is removed from every list, with its payments and receipt. You can undo it right after.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

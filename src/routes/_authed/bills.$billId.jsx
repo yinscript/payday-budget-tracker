@@ -14,6 +14,7 @@ import { PaymentHistory } from "@/components/PaymentHistory";
 import { dueLabel, formatDate, formatMoney, parseDate } from "@/lib/format";
 import { paletteOf } from "@/lib/categories";
 import { paidOf, remainingOf, paymentState, progressOf } from "@/lib/payments";
+import { snapshot, undoable } from "@/lib/undo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -97,8 +98,22 @@ function BillDetailPage() {
   };
 
   const remove = async () => {
+    const previous = snapshot(bill);
     await base44.entities.Bill.delete(billId);
     navigate({ to: "/" });
+    undoable("Bill deleted", async () => {
+      await base44.entities.Bill.create(previous);
+    });
+  };
+
+  // Saving an edit keeps the old version around so the change can be undone.
+  const onBillEdited = async () => {
+    const previous = snapshot(bill);
+    await load();
+    undoable("Bill updated", async () => {
+      await base44.entities.Bill.update(billId, previous);
+      await load();
+    });
   };
 
   if (loading) {
@@ -273,7 +288,7 @@ function BillDetailPage() {
         onOpenChange={setEditing}
         initial={bill}
         categories={categories}
-        onSaved={load}
+        onSaved={onBillEdited}
       />
 
       <BillForm
@@ -293,7 +308,7 @@ function BillDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="font-heading text-[20px] font-normal">Delete this bill?</AlertDialogTitle>
             <AlertDialogDescription className="text-[13px]">
-              “{bill.title}” is removed from every list, with its payments and receipt. This can't be undone.
+              “{bill.title}” is removed from every list, with its payments and receipt. You can undo it right after.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

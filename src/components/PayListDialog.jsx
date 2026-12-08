@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { toISO } from "@/lib/format";
 import { useAuth } from "@/lib/AuthContext";
 import { setActiveListId } from "@/lib/activeList";
+import { snapshot, undoable } from "@/lib/undo";
 
 export function PayListDialog({ open, onOpenChange, list, adoptUnfiled = false, onSaved }) {
   const { user } = useAuth();
@@ -40,17 +41,25 @@ export function PayListDialog({ open, onOpenChange, list, adoptUnfiled = false, 
       };
 
       if (list?.id) {
+        const previous = snapshot(list);
         await base44.entities.PayList.update(list.id, payload);
-      } else {
-        const created = await base44.entities.PayList.create(payload);
-        setActiveListId(created.id);
-        if (adoptUnfiled) {
-          // Bills tracked before lists existed move into this first list.
-          await base44.entities.Bill.updateMany(
-            { list_id: { $exists: false } },
-            { $set: { list_id: created.id } },
-          ).catch(() => {});
-        }
+        await onSaved?.();
+        onOpenChange(false);
+        undoable("List updated", async () => {
+          await base44.entities.PayList.update(list.id, previous);
+          await onSaved?.();
+        });
+        return;
+      }
+
+      const created = await base44.entities.PayList.create(payload);
+      setActiveListId(created.id);
+      if (adoptUnfiled) {
+        // Bills tracked before lists existed move into this first list.
+        await base44.entities.Bill.updateMany(
+          { list_id: { $exists: false } },
+          { $set: { list_id: created.id } },
+        ).catch(() => {});
       }
 
       await onSaved?.();
@@ -66,12 +75,28 @@ export function PayListDialog({ open, onOpenChange, list, adoptUnfiled = false, 
     if (!list?.id) return;
     setSaving(true);
     try {
+      const previous = snapshot(list);
+      const billIds = (await base44.entities.Bill.filter({ list_id: list.id }, { limit: 500 }).catch(() => null))
+        ?.items?.map((bill) => bill.id) || [];
+
       // The bills stay, they just stop belonging to a list.
       await base44.entities.Bill.updateMany({ list_id: list.id }, { $set: { list_id: "" } }).catch(() => {});
       await base44.entities.PayList.delete(list.id);
       setActiveListId(null);
       await onSaved?.();
       onOpenChange(false);
+
+      undoable("List deleted", async () => {
+        const restored = await base44.entities.PayList.create(previous);
+        if (billIds.length) {
+          await base44.entities.Bill.updateMany(
+            { id: { $in: billIds } },
+            { $set: { list_id: restored.id } },
+          );
+        }
+        setActiveListId(restored.id);
+        await onSaved?.();
+      });
     } catch {
       setError("Couldn't delete this list. Try again.");
     } finally {
