@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Loader2, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -66,6 +66,29 @@ export function PayListDialog({ open, onOpenChange, list, adoptUnfiled = false, 
       onOpenChange(false);
     } catch {
       setError("Couldn't save this list. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Archiving tucks a finished payroll away without touching its bills.
+  const toggleArchive = async () => {
+    if (!list?.id) return;
+    const next = !list.archived;
+    setSaving(true);
+    setError("");
+    try {
+      await base44.entities.PayList.update(list.id, { archived: next });
+      if (next) setActiveListId(null);
+      await onSaved?.();
+      onOpenChange(false);
+      undoable(next ? "List archived" : "List restored", async () => {
+        await base44.entities.PayList.update(list.id, { archived: !next });
+        if (!next) setActiveListId(list.id);
+        await onSaved?.();
+      });
+    } catch {
+      setError("Couldn't update this list. Try again.");
     } finally {
       setSaving(false);
     }
@@ -151,6 +174,21 @@ export function PayListDialog({ open, onOpenChange, list, adoptUnfiled = false, 
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {list?.id ? "Save" : "Create list"}
             </button>
+            {list?.id ? (
+              <button
+                type="button"
+                onClick={toggleArchive}
+                disabled={saving}
+                aria-label={list.archived ? "Restore list" : "Archive list"}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
+              >
+                {list.archived ? (
+                  <ArchiveRestore className="h-4 w-4" strokeWidth={1.8} />
+                ) : (
+                  <Archive className="h-4 w-4" strokeWidth={1.8} />
+                )}
+              </button>
+            ) : null}
             {list?.id ? (
               <button
                 type="button"

@@ -11,6 +11,11 @@
       "format": "date",
       "description": "The payday this list is for (YYYY-MM-DD)"
     },
+    "archived": {
+      "type": "boolean",
+      "default": false,
+      "description": "Kept for the record but hidden from the dashboard chips"
+    },
     "household_id": {
       "type": "string",
       "description": "Household this list is shared with"

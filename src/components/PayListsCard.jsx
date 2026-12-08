@@ -18,7 +18,14 @@ export function PayListsCard({ lists, onChanged }) {
         {lists.map((list) => (
           <li key={list.id} className="flex items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13.5px]">{list.name}</p>
+              <p className="flex items-center gap-1.5 truncate text-[13.5px]">
+                {list.name}
+                {list.archived ? (
+                  <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                    Archived
+                  </span>
+                ) : null}
+              </p>
               {list.pay_date ? (
                 <p className="text-[11px] text-muted-foreground">
                   {formatDate(list.pay_date, { weekday: "short" })}

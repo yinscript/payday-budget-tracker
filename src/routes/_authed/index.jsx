@@ -63,8 +63,10 @@ function BillsPage() {
   const [deletingBill, setDeletingBill] = useState(null);
 
   const period = useMemo(() => getPeriod(prefs), [prefs]);
+  // Archived lists keep their bills but step out of the way on the dashboard.
+  const activeLists = useMemo(() => lists.filter((list) => !list.archived), [lists]);
   // A list is its own scope: its bills and its own totals.
-  const activeList = lists.find((list) => list.id === activeListId) || null;
+  const activeList = activeLists.find((list) => list.id === activeListId) || null;
   const scopedListId = activeList?.id || null;
   const monthName = new Date().toLocaleDateString("en-US", { month: "long" });
   const firstName = (user?.full_name || "").split(" ")[0];
@@ -204,7 +206,7 @@ function BillsPage() {
       </header>
 
       <PayListBar
-        lists={lists}
+        lists={activeLists}
         activeId={scopedListId}
         onSelect={(id) => setActiveListId(id)}
         onNew={() => setListDialogOpen(true)}
@@ -362,6 +364,15 @@ function BillsPage() {
                   onToggleSelect={toggleSelect}
                 />
               </div>
+            ) : paidBills.length && !unpaid.length && activeCat === "all" && when === "any" ? (
+              <div className="mt-2.5 rounded-[14px] border border-primary/25 bg-primary/5 px-4 py-6 text-center">
+                <p className="font-heading text-[15px] text-primary">
+                  {paidIsSave ? "All bills are saved" : "All bills are paid"}
+                </p>
+                <p className="mt-1 text-[11.5px] text-muted-foreground">
+                  {scopedListId ? "Everything in this list is settled." : "Nothing left to pay for this payday."}
+                </p>
+              </div>
             ) : (
               <p className="mt-2.5 rounded-[14px] border border-dashed border-border bg-card/50 px-4 py-6 text-center text-[12px] text-muted-foreground">
                 No unpaid bills match these filters.
@@ -437,7 +448,7 @@ function BillsPage() {
         onOpenChange={setFormOpen}
         initial={null}
         categories={categories}
-        lists={lists}
+        lists={activeLists}
         listId={scopedListId}
         onSaved={reload}
       />
@@ -469,7 +480,7 @@ function BillsPage() {
         open={listDialogOpen}
         onOpenChange={setListDialogOpen}
         list={null}
-        adoptUnfiled={!lists.length}
+        adoptUnfiled={!activeLists.length}
         onSaved={reload}
       />
 
